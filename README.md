@@ -105,7 +105,7 @@ Use Docker Engine with the Compose plugin. Copy `.env.example` to `.env` on a fr
 
 ### GitHub CI and game images
 
-The V2 workflow tests the app against MySQL and checks the Worker bundle. Pushes to `V2` publish two independent outputs after tests pass. Pull requests never publish.
+The V2 workflow tests the app against MySQL and checks the Worker bundle. Pushes to `master` publish two independent outputs after tests pass. Pull requests never publish.
 
 - GHCR application image (`linux/amd64`, `linux/arm64`), tagged `v2` and `sha-<full commit>`. The package owner must grant pull access or make the package public after the first publish.
 - GitHub prerelease `v2-images-<digest>` containing `img.tar.gz` and `img.tar.gz.sha256`. Unchanged catalogs and mirror script reuse the existing pack. The app image label `io.weapon-paints.images-tag` identifies its matching release. Wait for both jobs to succeed before a first install.
@@ -170,7 +170,7 @@ docker compose ps
 
 If migrating from a running Caddy deployment, stop and remove **only this project's** Caddy service before switching files: `docker compose -f docker-compose.yml rm -sf caddy`. This interrupts direct HTTPS, so coordinate the cutover. Changing `COMPOSE_FILE` alone does not stop an old container.
 
-In the [existing tunnel](https://developers.cloudflare.com/tunnel/concepts/routing/), map the public hostname (all paths) to the HTTP service above. Do not cache `/api/*`, `/?qr=…`, `/images_qr/*` or `/qr-login`. Check `curl -fsS https://skins.example.com/api/ready` for `{"status":"OK"}`. For updates, keep `.env` in place and run `git pull --ff-only origin V2 && docker compose up -d --build --wait`.
+In the [existing tunnel](https://developers.cloudflare.com/tunnel/concepts/routing/), map the public hostname (all paths) to the HTTP service above. Do not cache `/api/*`, `/?qr=…`, `/images_qr/*` or `/qr-login`. Check `curl -fsS https://skins.example.com/api/ready` for `{"status":"OK"}`. For source builds, keep `.env` in place and run `git pull --ff-only origin master && docker compose up -d --build --wait`. Prebuilt deployments continue using the `:v2` image tag.
 
 ## Cloudflare Workers
 

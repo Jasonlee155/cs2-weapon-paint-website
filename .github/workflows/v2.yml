@@ -1,9 +1,9 @@
 name: V2
 on:
   push:
-    branches: [V2]
+    branches: [master]
   pull_request:
-    branches: [V2, master]
+    branches: [master]
   workflow_dispatch:
 
 permissions:
@@ -53,7 +53,7 @@ jobs:
       - run: pnpm exec wrangler deploy --dry-run
 
   images:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/V2'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     needs: site
     runs-on: ubuntu-latest
     permissions:
@@ -99,7 +99,7 @@ jobs:
       - run: echo "[Game images and checksum]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$PACK)" >> "$GITHUB_STEP_SUMMARY"
 
   image:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/V2'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     needs: site
     runs-on: ubuntu-latest
     permissions:
