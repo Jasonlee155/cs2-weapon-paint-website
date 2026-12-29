@@ -17,7 +17,7 @@ const sharedCookiesEn = {
   cookieSessionPurpose:
     "Keeps you logged in via Steam OpenID (HttpOnly session).",
   cookieSessionDuration:
-    "Up to 30 days (sliding) or until logout - survives PHP/dev restarts",
+    "Until logout or session expiry (30 days by default)",
   cookieConsentPurpose: "Stores your cookie consent choice (localStorage).",
   cookieConsentDuration: "Until you clear site data",
   cookieConsentCookiePurpose:
@@ -323,7 +323,7 @@ export const translations = {
     cookieSessionPurpose:
       "Utrzymanie sesji po logowaniu Steam OpenID (HttpOnly).",
     cookieSessionDuration:
-      "Do 30 dni (odnawiane) lub do wylogowania - przeżywa restart PHP/dev",
+      "Do wylogowania lub wygaśnięcia sesji (domyślnie 30 dni)",
     cookieConsentPurpose: "Zapis Twojego wyboru cookies (localStorage).",
     cookieConsentDuration: "Do wyczyszczenia danych witryny",
     cookieConsentCookiePurpose:
@@ -581,7 +581,7 @@ export const translations = {
     cookieSettings: "Cookie-Einstellungen",
     cookieSessionPurpose: "Session nach Steam-OpenID-Login (HttpOnly).",
     cookieSessionDuration:
-      "Bis 30 Tage (gleitend) oder Logout - überlebt PHP/Dev-Neustart",
+      "Bis zur Abmeldung oder zum Sitzungsablauf (standardmäßig 30 Tage)",
     cookieConsentPurpose: "Speichert deine Cookie-Auswahl (localStorage).",
     cookieConsentDuration: "Bis zum Löschen der Website-Daten",
     cookieConsentCookiePurpose:

@@ -1,7 +1,6 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { useUser } from './components/useUser'
 import Login from './components/Login'
-import Page from './pages/Page'
 import CookieConsent from './components/CookieConsent'
 import LoadingScreen from './components/LoadingScreen'
 import {
@@ -19,6 +18,8 @@ import {
   teamToParam,
 } from './lib/weaponDisplay'
 import './App.css'
+
+const Page = lazy(() => import('./pages/Page'))
 
 const TEAM_STORAGE_KEY = 'wp_last_team'
 const CAT_STORAGE_KEY = 'wp_last_category'
@@ -164,7 +165,11 @@ export default function App() {
   return (
     <BrowserRouter>
       <div className="app-root">
-        {user ? <LoggedInRoutes user={user} /> : <Login />}
+        {user ? (
+          <Suspense fallback={<LoadingScreen />}>
+            <LoggedInRoutes user={user} />
+          </Suspense>
+        ) : <Login />}
         <CookieConsent />
       </div>
     </BrowserRouter>

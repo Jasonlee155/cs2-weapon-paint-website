@@ -23,7 +23,7 @@ export async function tryLoadPaintKit(weaponKey, paintId) {
   const url = paintKitManifestUrl(weaponKey, paintId)
   if (!url) return null
   try {
-    const res = await fetch(url, { cache: 'force-cache' })
+    const res = await fetch(url, { cache: 'no-cache' })
     if (!res.ok) return null
     return await res.json()
   } catch {

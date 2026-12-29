@@ -1,5 +1,5 @@
 /**
- * LielXD 3D assets (MIT) - streamed at runtime via GitHub raw / Vite /lielxd proxy.
+ * LielXD 3D assets (MIT) - mirror the [models], [textures] and environment.hdr tree.
  * Availability for badges + skip failed probes: /data/wp3d-available.json
  */
 
@@ -13,13 +13,9 @@ import {
 const GH_RAW =
   'https://raw.githubusercontent.com/LielXD/CS2-WeaponPaints-Website/refs/heads/main/src'
 
-/** In Vite dev, same-origin proxy avoids CORS with GitHub raw. */
-function assetBase() {
-  if (typeof window !== 'undefined' && import.meta.env?.DEV) {
-    return '/lielxd'
-  }
-  return GH_RAW
-}
+const configuredBase = import.meta.env?.VITE_WP3D_ASSET_BASE?.trim()
+const assetBase = (configuredBase || (import.meta.env?.DEV ? '/lielxd' : GH_RAW))
+  .replace(/\/+$/, '')
 
 /**
  * Model/texture key: weapon_name for guns/knives, defindex for gloves.
@@ -33,7 +29,7 @@ export function resolveWeapon3dKey({ weaponName, defindex, isGloves }) {
 
 export function buildModelUrl(key) {
   if (!key) return null
-  return `${assetBase()}/%5Bmodels%5D/${key}.glb`
+  return `${assetBase}/%5Bmodels%5D/${key}.glb`
 }
 
 export function buildTextureUrls(key, paint, ext = 'png') {
@@ -41,30 +37,22 @@ export function buildTextureUrls(key, paint, ext = 'png') {
     return [null, null]
   }
   const paintId = String(paint)
-  const base = assetBase()
   return [
-    `${base}/%5Btextures%5D/${key}/${paintId}.${ext}`,
-    `${base}/%5Btextures%5D/${key}/${paintId}_metal.${ext}`,
+    `${assetBase}/%5Btextures%5D/${key}/${paintId}.${ext}`,
+    `${assetBase}/%5Btextures%5D/${key}/${paintId}_metal.${ext}`,
   ]
 }
 
 export function getHdriUrl() {
-  return `${assetBase()}/environment.hdr`
+  return `${assetBase}/environment.hdr`
 }
-
-/** @deprecated use getHdriUrl() */
-export const HDRI_URL = `${GH_RAW}/environment.hdr`
 
 async function probeUrl(url) {
   if (!url) return false
   try {
-    const sameOrigin = url.startsWith('/')
-    const res = await fetch(url, {
-      method: 'GET',
-      cache: 'no-cache',
-      ...(sameOrigin ? { headers: { Range: 'bytes=0-0' } } : { mode: 'cors' }),
-    })
-    return res.ok || res.status === 206
+    const res = await fetch(url, { headers: { Range: 'bytes=0-0' } })
+    // Some static hosts return the SPA shell on a missing asset.
+    return res.ok && !res.headers.get('content-type')?.includes('text/html')
   } catch {
     return false
   }
@@ -88,7 +76,7 @@ async function resolveTexturePair(key, paintId, preferredExt) {
 }
 
 /**
- * Resolve model + texture paths from LielXD remote (streamed, not mirrored).
+ * Resolve model + texture paths using the configured asset origin.
  * Uses manifest for badge/ext hint, then probes png/webp so webp-only paints work.
  */
 export async function resolveWeapon3dAssets({

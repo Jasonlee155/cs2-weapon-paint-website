@@ -6,10 +6,7 @@ const inflight = new Map()
 /** Short TTL cache for read-only bootstrap payloads. */
 const ttlCache = new Map()
 
-/** Last successful body + ETag for PHP 304 short-circuit. */
-const etagStore = new Map()
-
-/** Server CACHE_VERSION — when it changes, drop client TTL/ETag stores. */
+/** Release identifier for invalidating responses kept in this tab. */
 let knownCacheVersion = null
 
 /**
@@ -20,7 +17,6 @@ export function syncApiCacheVersion(version) {
   if (!version) return
   if (knownCacheVersion != null && knownCacheVersion !== version) {
     ttlCache.clear()
-    etagStore.clear()
   }
   knownCacheVersion = version
 }
@@ -33,7 +29,7 @@ function cacheKey(endpoint, body) {
 }
 
 /**
- * POST application/x-www-form-urlencoded to PHP API.
+ * POST application/x-www-form-urlencoded to the API.
  * @param {string} endpoint e.g. 'skins.php'
  * @param {Record<string, string|number|boolean|null|undefined>} body
  * @param {{ dedupe?: boolean, ttlMs?: number, signal?: AbortSignal }} [opts]
@@ -61,10 +57,6 @@ export async function postApi(endpoint, body = {}, opts = {}) {
 
   const run = (async () => {
     const headers = { 'Content-Type': 'application/x-www-form-urlencoded' }
-    const prev = etagStore.get(key)
-    if (prev?.etag) {
-      headers['If-None-Match'] = prev.etag
-    }
 
     const res = await fetch(apiUrl(endpoint), {
       method: 'POST',
@@ -73,19 +65,6 @@ export async function postApi(endpoint, body = {}, opts = {}) {
       body: new URLSearchParams(payload),
       signal,
     })
-
-    if (res.status === 304) {
-      const cached = etagStore.get(key)?.data ?? ttlCache.get(key)?.data
-      if (cached != null) {
-        if (ttlMs > 0) {
-          ttlCache.set(key, { expires: Date.now() + ttlMs, data: cached })
-        }
-        return structuredClone
-          ? structuredClone(cached)
-          : JSON.parse(JSON.stringify(cached))
-      }
-      throw new Error('Not modified (no local cache)')
-    }
 
     const text = await res.text()
     let data
@@ -101,10 +80,6 @@ export async function postApi(endpoint, body = {}, opts = {}) {
       throw err
     }
 
-    const etag = res.headers.get('ETag')
-    if (etag) {
-      etagStore.set(key, { etag, data })
-    }
 
     if (ttlMs > 0 && res.ok && !data.error && !data.errorDB) {
       ttlCache.set(key, { expires: Date.now() + ttlMs, data })
@@ -114,9 +89,10 @@ export async function postApi(endpoint, body = {}, opts = {}) {
 
   if (dedupe) {
     inflight.set(key, run)
-    run.finally(() => {
+    const clear = () => {
       if (inflight.get(key) === run) inflight.delete(key)
-    })
+    }
+    run.then(clear, clear)
   }
 
   return run
@@ -126,13 +102,9 @@ export async function postApi(endpoint, body = {}, opts = {}) {
 export function invalidateApiCache(prefix = '') {
   if (!prefix) {
     ttlCache.clear()
-    etagStore.clear()
     return
   }
   for (const key of ttlCache.keys()) {
     if (key.startsWith(prefix)) ttlCache.delete(key)
-  }
-  for (const key of etagStore.keys()) {
-    if (key.startsWith(prefix)) etagStore.delete(key)
   }
 }

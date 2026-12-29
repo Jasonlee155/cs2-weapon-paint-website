@@ -1,17 +1,22 @@
-import { useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect, useMemo } from 'react';
 import './../styles/Weapons.css';
-import WeaponCustomizer from './WeaponCustomiser';
-import FullLoadoutModal from './FullLoadoutModal';
+import { useCatalog } from './useCatalog';
 import { apiUrl } from '../lib/api';
 import { postApi, invalidateApiCache } from '../lib/postApi'
 import { askConfirm } from '../lib/dialogs';
 import { useI18n } from '../i18n/I18nProvider';
 import {
-  fetchJsonCached,
+  fetchCatalog,
   preloadImagesIdle,
 } from '../lib/dataCache';
 import {
-  CATEGORY_ORDER,
+  buildTeamWeapons,
+  knifeMatches,
+  resolveCardSkinName,
+  selectLoadoutWeapons,
+  toWeaponKnifeId,
+} from '../lib/loadoutBuild';
+import {
   CATEGORY_THUMB,
   getWeaponLabel,
   getWeaponSubtitle,
@@ -19,6 +24,9 @@ import {
   sortCategories,
 } from '../lib/weaponDisplay';
 import { parseStickerString, serializeSticker, STICKER_SLOT_COUNT } from '../lib/stickerFormat';
+
+const WeaponCustomizer = lazy(() => import('./WeaponCustomiser'));
+const FullLoadoutModal = lazy(() => import('./FullLoadoutModal'));
 
 const CATEGORY_I18N = {
   Loadout: 'catLoadout',
@@ -38,37 +46,18 @@ function normalizeKnifeKey(name) {
     .toLowerCase();
 }
 
-/** Always store/compare as weapon_* id (plugin format). */
-function toWeaponKnifeId(name) {
-  const raw = String(name || '').trim();
-  if (!raw || raw === 'knife' || raw === 'weapon_knife') return 'weapon_knife';
-  return raw.startsWith('weapon_') ? raw : `weapon_${raw}`;
+function addonId(val) {
+  const id = Number.parseInt(val, 10);
+  return id > 0 ? id : null;
 }
 
-function knifeMatches(equipped, weaponName) {
-  // Exact only - loose endsWith matched e.g. default "knife" to "knife_gypsy_jackknife"
-  return toWeaponKnifeId(equipped) === toWeaponKnifeId(weaponName);
-}
-
-function stickerSlotHasId(val) {
-  if (val == null || val === '') return false;
-  const id = Number.parseInt(String(val).split(';')[0], 10);
-  return Number.isFinite(id) && id > 0;
-}
-
-function parseStickerSlotId(val) {
-  if (!stickerSlotHasId(val)) return null;
-  return Number.parseInt(String(val).split(';')[0], 10);
-}
-
-function parseKeychainId(val) {
-  if (val == null || val === '' || val === '0;0;0;0;0') return null;
-  const id = Number.parseInt(String(val).split(';')[0], 10);
-  return Number.isFinite(id) && id > 0 ? id : null;
-}
-
-function keychainHasId(val) {
-  return parseKeychainId(val) != null;
+function useAddonIndex(url, enabled) {
+  const rows = useCatalog(url, enabled);
+  return useMemo(() => {
+    const index = new Map();
+    for (const row of rows) index.set(Number(row.id), row);
+    return index;
+  }, [rows]);
 }
 
 /**
@@ -92,7 +81,7 @@ function getWeaponSkinExtras(dbSkin, stickerById, keychainById) {
 
   const stickers = [0, 1, 2, 3, 4]
     .map((i) => {
-      const id = parseStickerSlotId(dbSkin[`weapon_sticker_${i}`]);
+      const id = addonId(dbSkin[`weapon_sticker_${i}`]);
       if (id == null) return null;
       const cat = stickerById.get(Number(id));
       return {
@@ -104,7 +93,7 @@ function getWeaponSkinExtras(dbSkin, stickerById, keychainById) {
     })
     .filter(Boolean);
 
-  const kcId = parseKeychainId(dbSkin.weapon_keychain);
+  const kcId = addonId(dbSkin.weapon_keychain);
   const kcCat = kcId != null ? keychainById.get(Number(kcId)) : null;
   const keychain =
     kcId != null
@@ -147,54 +136,10 @@ function getWeaponSkinExtras(dbSkin, stickerById, keychainById) {
   return { stickers, keychain, statTrak, nametag, wear, seed, hasAny };
 }
 
-/** "AK-47 | Redline" -> "Redline"; skip Default paints. */
-function formatSkinPaintLabel(paintName) {
-  if (!paintName) return null;
-  const raw = String(paintName).trim();
-  if (!raw) return null;
-  const pipe = raw.indexOf('|');
-  const label = (pipe >= 0 ? raw.slice(pipe + 1) : raw).trim();
-  if (!label || /^default$/i.test(label)) return null;
-  return label;
-}
-
-function resolveCardSkinName(weapon, dbSkin, paintNameByKey) {
-  if (
-    weapon?.type === 'gloves' ||
-    weapon?.type === 'music' ||
-    weapon?.type === 'pin' ||
-    weapon?.type === 'agent'
-  ) {
-    return formatSkinPaintLabel(weapon.paintLabel) || weapon.paintLabel || null;
-  }
-  const paint = Number(dbSkin?.weapon_paint_id);
-  if (!Number.isFinite(paint) || paint <= 0) return null;
-  const def = Number(dbSkin.weapon_defindex);
-  if (!Number.isFinite(def)) return null;
-  return formatSkinPaintLabel(paintNameByKey.get(`${def}:${paint}`));
-}
-
-function skinIsCustomized(dbSkin) {
-  if (!dbSkin) return false;
-  if (Number(dbSkin.weapon_paint_id) > 0) return true;
-  if (Number(dbSkin.weapon_stattrak) === 1) return true;
-  if (Number(dbSkin.weapon_wear) > 0) return true;
-  if (Number(dbSkin.weapon_seed) > 0) return true;
-  if (dbSkin.weapon_nametag) return true;
-  if (keychainHasId(dbSkin.weapon_keychain)) return true;
-  return [0, 1, 2, 3, 4].some((i) =>
-    stickerSlotHasId(dbSkin[`weapon_sticker_${i}`]),
-  );
-}
-
-function weaponBelongsToTeamView(weapon, team) {
-  if (weapon.name === 'ct_gloves' || weapon.name === 'ct_agent' || weapon.name === 'ct_music' || weapon.name === 'ct_pin') return team === 'CT';
-  if (weapon.name === 'tt_gloves' || weapon.name === 'tt_agent' || weapon.name === 'tt_music' || weapon.name === 'tt_pin') return team === 'T';
-  return true;
-}
 export default function Weapons({ team, category = 'Rifle', onCategoryChange }) {
   const { t } = useI18n();
-  const [weapons, setWeapons] = useState([]);
+  const [weaponsBase, setWeaponsBase] = useState([]);
+  const [catalogError, setCatalogError] = useState(null);
   const selectedCategory = category || 'Rifle';
   const setSelectedCategory = (cat) => {
     if (typeof onCategoryChange === 'function') onCategoryChange(cat);
@@ -202,337 +147,96 @@ export default function Weapons({ team, category = 'Rifle', onCategoryChange }) 
   const [knifeEquipped, setKnifeEquipped] = useState('weapon_knife');
   const [selectedWeapon, setSelectedWeapon] = useState(null);
   const [dbSkins, setDbSkins] = useState([]);
-  const [agent_T, setAgent_T] = useState(null);
-  const [agent_CT, setAgent_CT] = useState(null);
-
-  const [gloves_T, setGloves_T] = useState(null);
-  const [gloves_CT, setGloves_CT] = useState(null);
-  const [musicId, setMusicId] = useState(null);
-  const [pinId, setPinId] = useState(null);
+  const [equipment, setEquipment] = useState(null);
   const [dbError, setDbError] = useState(null);
   const [dbBubbleOpen, setDbBubbleOpen] = useState(true);
-  const [loading, setLoading] = useState(true);
-  const [stickerById, setStickerById] = useState(() => new Map());
-  const [keychainById, setKeychainById] = useState(() => new Map());
-  const [paintNameByKey, setPaintNameByKey] = useState(() => new Map());
   const [fullLoadoutOpen, setFullLoadoutOpen] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
+  const refreshWeapons = () => setReloadTick((n) => n + 1);
+
+  // Base cards and the player's loadout are independent network requests.
+  useEffect(() => {
+    let cancelled = false;
+    fetchCatalog('/weapons.json').then(
+      (rows) => { if (!cancelled) setWeaponsBase(rows); },
+      (error) => { if (!cancelled) setCatalogError(error.message); },
+    );
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
-
-    const loadAll = async () => {
-      setLoading(true);
-      setDbError(null);
-      setDbBubbleOpen(true);
-      // Avoid showing previous team's knife while reloading
-      setKnifeEquipped('weapon_knife');
-
-      // Catalogs from cache (memory/session) - parallel
-      const [
-        weaponsData,
-        skinMap,
-        agentsData,
-        glovesJson,
-        stickersJson,
-        keychainsJson,
-        musicJson,
-        pinsJson,
-      ] = await Promise.all([
-        fetchJsonCached('/weapons.json'),
-        fetchJsonCached('/data/skins_en.json'),
-        fetchJsonCached('/data/agents_en.json'),
-        fetchJsonCached('/data/gloves_en.json'),
-        fetchJsonCached('/data/stickers_en.json'),
-        fetchJsonCached('/data/keychains_en.json'),
-        fetchJsonCached('/data/music_en.json'),
-        fetchJsonCached('/data/collectibles_en.json'),
-      ]);
-      if (cancelled) return;
-
-      const sMap = new Map();
-      for (const s of stickersJson || []) {
-        const id = Number(s.id);
-        if (Number.isFinite(id)) sMap.set(id, s);
-      }
-      const kMap = new Map();
-      for (const k of keychainsJson || []) {
-        const id = Number(k.id);
-        if (Number.isFinite(id)) kMap.set(id, k);
-      }
-      setStickerById(sMap);
-      setKeychainById(kMap);
-
-      const pMap = new Map();
-      for (const s of skinMap || []) {
-        pMap.set(
-          `${Number(s.weapon_defindex)}:${Number(s.paint)}`,
-          s.paint_name,
-        );
-      }
-      setPaintNameByKey(pMap);
-
-      const filtered = weaponsData.filter((w) => w.team === 'Both' || w.team === team);
-
-      // Show base list ASAP (before DB / image preload)
-      setWeapons(filtered);
-      setLoading(false);
-
-      let skinsRows = [];
-      let agentsJson = { agent_t: null, agent_ct: null };
-      let glovesData = { gloves_models: [], gloves_skins: [] };
-      let bootMusicId = null;
-      let bootPinId = null;
-
-      try {
-        // Single remote MySQL round-trip (was 4 parallel PHP+PDO connects)
-        const boot = await postApi(
-          'skins.php',
-          { action: 'bootstrap', team },
-          { ttlMs: 4000 },
-        );
+    setDbError(null);
+    setDbBubbleOpen(true);
+    postApi('skins.php', { action: 'bootstrap', team }, { ttlMs: 4000 }).then(
+      (boot) => {
         if (cancelled) return;
-
-        if (boot?.errorDB) {
-          throw new Error(boot.errorDB);
-        }
-
-        if (boot.knife) {
-          setKnifeEquipped(toWeaponKnifeId(boot.knife));
-        } else {
-          setKnifeEquipped('weapon_knife');
-        }
-
-        skinsRows = Array.isArray(boot.skins) ? boot.skins : [];
-        agentsJson = boot.agents || { agent_t: null, agent_ct: null };
-        glovesData = boot.gloves || { gloves_models: [], gloves_skins: [] };
-        if (!Array.isArray(glovesData.gloves_models)) glovesData.gloves_models = [];
-        if (!Array.isArray(glovesData.gloves_skins)) glovesData.gloves_skins = [];
-        bootMusicId = boot.music_id != null ? Number(boot.music_id) : null;
-        bootPinId = boot.pin_id != null ? Number(boot.pin_id) : null;
-        setMusicId(bootMusicId);
-        setPinId(bootPinId);
-      } catch (err) {
-        console.error('Error loading data:', err);
-        if (!cancelled) setDbError(err.message || String(err));
-        skinsRows = [];
-        agentsJson = { agent_t: null, agent_ct: null };
-        glovesData = { gloves_models: [], gloves_skins: [] };
-        bootMusicId = null;
-        bootPinId = null;
-        setMusicId(null);
-        setPinId(null);
-      }
-
-      if (cancelled) return;
-
-      let agentT = agentsData.find((a) => a.model === agentsJson.agent_t);
-      if (!agentT) agentT = { model: 'null', name: 'Agent | Default' };
-      let agentCT = agentsData.find((a) => a.model === agentsJson.agent_ct);
-      if (!agentCT) agentCT = { model: 'null', name: 'Agent | Default' };
-      setAgent_T(agentT);
-      setAgent_CT(agentCT);
-
-      const mergedGloves = (glovesData.gloves_models || []).map((model) => {
-        const skin = glovesData.gloves_skins?.find(
-          (s) => Number(s.weapon_team) === Number(model.weapon_team),
-        );
-        return {
-          team: model.weapon_team,
-          defindex: model.weapon_defindex,
-          paint_id: skin?.weapon_paint_id ?? 0,
-          wear: skin?.weapon_wear ?? 0,
-          seed: skin?.weapon_seed ?? 0,
-        };
-      });
-
-      const buildGloves = (teamId) => {
-        const base = mergedGloves.find((g) => Number(g.team) === Number(teamId));
-        if (!base) return null;
-        const skin = glovesJson.find(
-          (g) =>
-            Number(g.weapon_defindex) === Number(base.defindex) &&
-            Number(g.paint) === Number(base.paint_id ?? 0),
-        );
-        return {
-          team: teamId,
-          defindex: base.defindex,
-          paint: base.paint_id ?? 0,
-          wear: base.wear ?? 0,
-          seed: base.seed ?? 0,
-          image: skin?.image || `/others/${teamId === 2 ? 'tt' : 'ct'}_gloves.png`,
-          name: skin?.name,
-        };
-      };
-
-      const glovesT = buildGloves(2);
-      const glovesCT = buildGloves(3);
-      setGloves_T(glovesT);
-      setGloves_CT(glovesCT);
-      setDbSkins(skinsRows);
-
-      const finalWeapons = filtered.map((w) => {
-        const def = resolveWeaponDefindex(w);
-        const dbSkin =
-          def != null
-            ? skinsRows.find((s) => Number(s.weapon_defindex) === def)
-            : null;
-        if (dbSkin) {
-          const matchedSkin = skinMap.find(
-            (s) =>
-              Number(s.weapon_defindex) === Number(dbSkin.weapon_defindex) &&
-              Number(s.paint) === Number(dbSkin.weapon_paint_id),
-          );
-          if (matchedSkin?.image) return { ...w, image: matchedSkin.image };
-        }
-        return w;
-      });
-
-      const updatedWeapons = finalWeapons.map((w) => {
-        if (w.name === 'ct_agent') {
-          return {
-            ...w,
-            type: 'agent',
-            image: agentCT?.image || '/agents/ct_sas.png',
-            model: agentCT?.model || 'null',
-            team: 3,
-            paintLabel: agentCT?.agent_name || agentCT?.name || null,
-          };
-        }
-        if (w.name === 'tt_agent') {
-          return {
-            ...w,
-            type: 'agent',
-            image: agentT?.image || '/agents/tt_phoenix.png',
-            model: agentT?.model || 'null',
-            team: 2,
-            paintLabel: agentT?.agent_name || agentT?.name || null,
-          };
-        }
-        if (w.name === 'tt_gloves') {
-          return {
-            ...w,
-            image: glovesT?.image || '/others/tt_gloves.png',
-            type: 'gloves',
-            team: 2,
-            defindex: glovesT?.defindex || 0,
-            paint: glovesT?.paint || 0,
-            wear: glovesT?.wear || 0,
-            seed: glovesT?.seed || 0,
-            paintLabel: glovesT?.name || null,
-          };
-        }
-        if (w.name === 'ct_gloves') {
-          return {
-            ...w,
-            image: glovesCT?.image || '/others/ct_gloves.png',
-            type: 'gloves',
-            team: 3,
-            defindex: glovesCT?.defindex || 0,
-            paint: glovesCT?.paint || 0,
-            wear: glovesCT?.wear || 0,
-            seed: glovesCT?.seed || 0,
-            paintLabel: glovesCT?.name || null,
-          };
-        }
-        if (w.name === 'ct_music' || w.name === 'tt_music') {
-          const row =
-            bootMusicId != null
-              ? (musicJson || []).find((m) => Number(m.id) === Number(bootMusicId))
-              : null;
-          return {
-            ...w,
-            type: 'music',
-            team: w.name === 'ct_music' ? 3 : 2,
-            musicId: bootMusicId,
-            image: row?.image || w.image,
-            paintLabel: row?.name || null,
-          };
-        }
-        if (w.name === 'ct_pin' || w.name === 'tt_pin') {
-          const row =
-            bootPinId != null
-              ? (pinsJson || []).find((p) => Number(p.id) === Number(bootPinId))
-              : null;
-          return {
-            ...w,
-            type: 'pin',
-            team: w.name === 'ct_pin' ? 3 : 2,
-            pinId: bootPinId,
-            image: row?.image || w.image,
-            paintLabel: row?.name || null,
-          };
-        }
-        return w;
-      });
-
-      setWeapons(updatedWeapons);
-
-      // Progressive preload - don't block UI
-      const visible = updatedWeapons
-        .filter((w) => w.category === 'Rifle')
-        .map((w) => w.image)
-        .filter(Boolean);
-      const rest = updatedWeapons.map((w) => w.image).filter(Boolean);
-      preloadImagesIdle(visible, { limit: 24, concurrency: 6 });
-      preloadImagesIdle(rest, { limit: 80, concurrency: 4 });
-    };
-
-    loadAll();
-    return () => {
-      cancelled = true;
-    };
+        setKnifeEquipped(toWeaponKnifeId(boot.knife));
+        setDbSkins(Array.isArray(boot.skins) ? boot.skins : []);
+        setEquipment({
+          agentModel: team === 'CT' ? boot.agents?.agent_ct : boot.agents?.agent_t,
+          glovesData: boot.gloves,
+          musicId: boot.music_id,
+          pinId: boot.pin_id,
+        });
+      },
+      (error) => { if (!cancelled) setDbError(error.message); },
+    );
+    return () => { cancelled = true; };
   }, [team, reloadTick]);
 
-  const refreshWeapons = () => setReloadTick((n) => n + 1);
-  const loadoutWeapons = weapons
-    .filter((w) => {
-      if (w.name === 'knife') return false;
-      if (!weaponBelongsToTeamView(w, team)) return false;
-      // Loadout: only the ACTIVE knife for this team (not every painted knife)
-      if (w.category === 'Knife') {
-        return knifeMatches(knifeEquipped, w.name);
-      }
-      if (w.type === 'music' && Number(w.musicId) > 0) return true;
-      if (w.type === 'pin' && Number(w.pinId) > 0) return true;
-      if (w.type === 'agent' && w.model && w.model !== 'null') return true;
-      const def = resolveWeaponDefindex(w);
-      const dbSkin =
-        def != null ? dbSkins.find((s) => Number(s.weapon_defindex) === def) : null;
-      if (skinIsCustomized(dbSkin)) return true;
-      if (w.type === 'gloves' && Number(w.paint) > 0) return true;
-      return false;
-    })
-    .sort((a, b) => {
-      const ia = CATEGORY_ORDER.indexOf(a.category);
-      const ib = CATEGORY_ORDER.indexOf(b.category);
-      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-    });
+  const skinMap = useCatalog('/data/skins_en.json', dbSkins.length > 0);
+  const agentsJson = useCatalog('/data/agents_en.json', Boolean(equipment?.agentModel && equipment.agentModel !== 'null'));
+  const glovesJson = useCatalog('/data/gloves_en.json', Boolean(equipment?.glovesData?.gloves_models?.length));
+  const musicJson = useCatalog('/data/music_en.json', Number(equipment?.musicId) > 0);
+  const pinsJson = useCatalog('/data/collectibles_en.json', Number(equipment?.pinId) > 0);
+  const weapons = useMemo(() => buildTeamWeapons({
+    weaponsBase,
+    team,
+    skinsRows: dbSkins,
+    ...equipment,
+    skinMap,
+    agentsJson,
+    glovesJson,
+    musicJson,
+    pinsJson,
+  }), [weaponsBase, team, dbSkins, equipment, skinMap, agentsJson, glovesJson, musicJson, pinsJson]);
+  const loadoutWeapons = useMemo(
+    () => selectLoadoutWeapons(weapons, knifeEquipped, team),
+    [weapons, knifeEquipped, team],
+  );
+  const filteredByCategory = useMemo(() => selectedCategory === 'Loadout'
+    ? loadoutWeapons
+    : weapons.filter((w) => w.category === selectedCategory && w.name !== 'knife'),
+  [selectedCategory, weapons, loadoutWeapons]);
 
-  const weaponCategories = sortCategories([
-    ...new Set(weapons.map((w) => w.category)),
-  ]);
+  useEffect(() => {
+    if (!filteredByCategory.length || selectedWeapon) return;
+    return preloadImagesIdle(filteredByCategory.map((w) => w.image), { limit: 24, concurrency: 6 });
+  }, [filteredByCategory, selectedWeapon]);
 
-  const filteredByCategory =
-    selectedCategory === 'Loadout'
-      ? loadoutWeapons
-      : weapons.filter((w) => w.category === selectedCategory);
+  // Missing artwork must not hide equipped slots or block any other catalog.
+  const stickerById = useAddonIndex('/data/stickers_en.json', filteredByCategory.some(({ dbSkin }) =>
+    dbSkin && [0, 1, 2, 3, 4].some((i) => addonId(dbSkin[`weapon_sticker_${i}`])),
+  ));
+  const keychainById = useAddonIndex('/data/keychains_en.json', filteredByCategory.some(({ dbSkin }) =>
+    dbSkin && addonId(dbSkin.weapon_keychain),
+  ));
+  const extrasByWeapon = useMemo(() => {
+    const extras = new Map();
+    for (const weapon of filteredByCategory) {
+      extras.set(weapon, getWeaponSkinExtras(weapon.dbSkin, stickerById, keychainById));
+    }
+    return extras;
+  }, [filteredByCategory, stickerById, keychainById]);
+  const needsEqualHeights = filteredByCategory.some((w) => extrasByWeapon.get(w).hasAny);
 
-  // Equal card heights only for the visible category, and only when at least
-  // one card actually shows extras (stickers / ST / nametag / wear / seed).
-  const needsEqualHeights = filteredByCategory.some((weapon) => {
-    if (weapon.name === 'knife') return false;
-    const def = resolveWeaponDefindex(weapon);
-    if (def == null) return false;
-    const dbSkin = dbSkins.find((s) => Number(s.weapon_defindex) === def);
-    return getWeaponSkinExtras(dbSkin, stickerById, keychainById).hasAny;
-  });
-
-  const categoryCounts = weaponCategories.reduce((acc, cat) => {
-    acc[cat] = weapons.filter((w) => w.category === cat && w.name !== 'knife').length;
-    return acc;
-  }, {});
-
+  const categoryCounts = {};
+  for (const weapon of weapons) {
+    if (weapon.name === 'knife') continue;
+    categoryCounts[weapon.category] = (categoryCounts[weapon.category] || 0) + 1;
+  }
+  const weaponCategories = sortCategories(Object.keys(categoryCounts));
   const categoryLabel = (cat) => t[CATEGORY_I18N[cat]] || cat;
 
   // Stable collage of up to 4 skin images from current loadout
@@ -600,46 +304,10 @@ export default function Weapons({ team, category = 'Rifle', onCategoryChange }) 
   };
 
 const handleWeaponClick = (weapon) => {
-  const weaponDef = resolveWeaponDefindex(weapon);
-  let weaponSkin =
-    weaponDef != null
-      ? dbSkins.find((s) => Number(s.weapon_defindex) === weaponDef)
-      : null;
-  if (weapon.category === 'Other') {
-      if(weapon.name === 'ct_agent') {
-          weaponSkin = agent_CT;
-          setSelectedWeapon({
-            ...weapon,
-            model: weaponSkin?.model,
-            team: weaponSkin?.team,
-            paint_name: weaponSkin?.agent_name
-          });
-          return;
-      }
-      if(weapon.name === 'tt_agent') {
-          weaponSkin = agent_T;
-          setSelectedWeapon({
-            ...weapon,
-            model: weaponSkin?.model,
-            team: weaponSkin?.team,
-            agent_name: weaponSkin?.agent_name
-          });
-          return;
-      }
-      if (weapon.name.includes('music')) {
-        setSelectedWeapon({
-          ...weapon,
-          musicId: weapon.musicId ?? musicId,
-        });
-        return;
-      }
-      if (weapon.name.includes('pin')) {
-        setSelectedWeapon({
-          ...weapon,
-          pinId: weapon.pinId ?? pinId,
-        });
-        return;
-      }
+  const weaponSkin = weapon.dbSkin;
+  if (weapon.type === 'agent') {
+    setSelectedWeapon({ ...weapon, agent_name: weapon.paintLabel });
+    return;
   }
   // No DB row yet = first paint for this weapon/team (normal for knives)
   if (!weaponSkin) {
@@ -747,7 +415,6 @@ const handleSaveMusic = async (data) => {
       music_id: mid,
       both_teams: data.both_teams ? '1' : '0',
     });
-    setMusicId(mid > 0 ? mid : null);
     invalidateApiCache();
   } catch (err) {
     console.error('Error saving music:', err);
@@ -763,7 +430,6 @@ const handleSavePin = async (data) => {
       pin_id: pid,
       both_teams: data.both_teams ? '1' : '0',
     });
-    setPinId(pid > 0 ? pid : null);
     invalidateApiCache();
   } catch (err) {
     console.error('Error saving pin:', err);
@@ -816,21 +482,6 @@ const handleSaveWeapon = async (data) => {
   return result;
 };
 
-  const restoreBaseWeaponImages = async (defindexes = null) => {
-    const weaponsData = await fetchJsonCached('/weapons.json');
-    const allow = defindexes
-      ? new Set(defindexes.map((d) => Number(d)).filter((n) => Number.isFinite(n)))
-      : null;
-    setWeapons((prev) =>
-      prev.map((w) => {
-        const def = resolveWeaponDefindex(w);
-        if (allow && (def == null || !allow.has(def))) return w;
-        const base = weaponsData.find((b) => b.name === w.name);
-        return base ? { ...w, image: base.image } : w;
-      }),
-    );
-  };
-
   const handleResetWeapon = async (data) => {
     const defindex = Number(data.weapon_defindex);
     setSelectedWeapon(null);
@@ -844,7 +495,6 @@ const handleSaveWeapon = async (data) => {
       setDbSkins((prev) =>
         prev.filter((s) => Number(s.weapon_defindex) !== defindex),
       );
-      await restoreBaseWeaponImages([defindex]);
     } catch (err) {
       console.error('Error resetting skin:', err);
     }
@@ -865,9 +515,7 @@ const handleSaveWeapon = async (data) => {
       invalidateApiCache('skins.php');
       setDbSkins([]);
       setKnifeEquipped('weapon_knife');
-      setMusicId(null);
-      setPinId(null);
-      await restoreBaseWeaponImages(null);
+      setEquipment(null);
       refreshWeapons();
     } catch (err) {
       console.error('Error resetting team skins:', err);
@@ -895,9 +543,12 @@ const handleSaveWeapon = async (data) => {
         </button>
       </div>
     )}
-    {loading && weapons.length === 0 && (
+    {catalogError ? (
+      <p className="weapons-loading" role="alert">{catalogError}</p>
+    ) : weaponsBase.length === 0 && (
       <p className="weapons-loading">{t.weaponsLoading}</p>
     )}
+    <Suspense fallback={<p className="weapons-loading">{t.weaponsLoading}</p>}>
     {!selectedWeapon ? (
       <>
         <header className="weapons-toolbar">
@@ -1045,17 +696,11 @@ const handleSaveWeapon = async (data) => {
           }
         >
           {filteredByCategory.map((weapon, index) => {
-            if (weapon.name === 'knife') return null;
             const weaponId = resolveWeaponDefindex(weapon) ?? `fake-${index}`;
             const isKnifeCard = weapon.category === 'Knife';
             const onCurrent = isKnifeCard && equippedForCurrentTeam(weapon);
-            const dbSkin = dbSkins.find(
-              (s) =>
-                Number(s.weapon_defindex) ===
-                Number(resolveWeaponDefindex(weapon)),
-            );
-            const extras = getWeaponSkinExtras(dbSkin, stickerById, keychainById);
-            const skinName = resolveCardSkinName(weapon, dbSkin, paintNameByKey);
+            const extras = extrasByWeapon.get(weapon);
+            const skinName = resolveCardSkinName(weapon);
 
             return (
               <div
@@ -1069,6 +714,7 @@ const handleSaveWeapon = async (data) => {
                 <button
                   type="button"
                   className="weapon-card"
+                  disabled={!equipment && !dbError}
                   onClick={() => handleWeaponClick(weapon)}
                 >
                   <span className="weapon-card__glow" aria-hidden />
@@ -1181,6 +827,7 @@ const handleSaveWeapon = async (data) => {
                     <button
                       type="button"
                       role="switch"
+                      disabled={!equipment && !dbError}
                       aria-checked={onCurrent}
                       className={
                         onCurrent
@@ -1222,11 +869,15 @@ const handleSaveWeapon = async (data) => {
           </div>
         )}
 
-        <FullLoadoutModal
-          open={fullLoadoutOpen}
-          onClose={() => setFullLoadoutOpen(false)}
-          onChanged={refreshWeapons}
-        />
+        {fullLoadoutOpen && (
+          <Suspense fallback={null}>
+            <FullLoadoutModal
+              open
+              onClose={() => setFullLoadoutOpen(false)}
+              onChanged={refreshWeapons}
+            />
+          </Suspense>
+        )}
       </>
     ) : (
       <WeaponCustomizer
@@ -1257,15 +908,16 @@ const handleSaveWeapon = async (data) => {
                   break;
                 case 'music':
                   await handleSaveMusic(data);
-                  refreshWeapons();
                   break;
                 case 'pin':
                   await handleSavePin(data);
-                  refreshWeapons();
                   break;
                 default:
                   break;
               }
+              invalidateApiCache('skins.php');
+              refreshWeapons();
+              return;
             } else {
               // Equip knife first so active model is never lost if skin save is slow/fails
               if (knifeToEquip) {
@@ -1275,11 +927,11 @@ const handleSaveWeapon = async (data) => {
             }
           } catch (err) {
             console.error('Error saving:', err);
+            return;
           }
 
           setDbSkins((prev) => {
             const copy = [...prev];
-            if (!data || data.type === 'custom') return copy;
             const def = Number(data.weapon_defindex);
             const index = copy.findIndex((s) => Number(s.weapon_defindex) === def);
 
@@ -1289,7 +941,7 @@ const handleSaveWeapon = async (data) => {
               weapon_wear: data.wear,
               weapon_seed: data.seed,
               weapon_nametag: data.nametag,
-              weapon_stattrak: data.statTrak ? 1 : 0,
+              weapon_stattrak: data.statTrak != null ? 1 : 0,
               weapon_stattrak_count: data.statTrak || 0,
               weapon_keychain: `${data.keychainId || 0};${data.offsetX || 0};${data.offsetY || 0};${data.offsetZ || 0};${data.keychainSeed || 0}`,
               weapon_sticker_0: serializeSticker(data.stickers?.[0]),
@@ -1307,33 +959,10 @@ const handleSaveWeapon = async (data) => {
             return copy;
           });
 
-          setWeapons((prev) =>
-            prev.map((w) => {
-              const isNormalWeapon =
-                resolveWeaponDefindex(w) != null &&
-                resolveWeaponDefindex(w) === Number(data.weapon_defindex);
-              const isCustomWeapon = !w.cs2_id && w.name === data.name_main;
-
-              if ((isNormalWeapon || isCustomWeapon) && data.image) {
-                if (w.type === 'gloves') {
-                  return {
-                    ...w,
-                    defindex: data.defindex,
-                    paint: data.paint,
-                    wear: data.wear,
-                    seed: data.seed,
-                    image: data.image,
-                    paintLabel: data.paint_name || data.paintLabel || w.paintLabel || null,
-                  };
-                }
-                return { ...w, image: data.image };
-              }
-              return w;
-            }),
-          );
         }}
       />
     )}
+    </Suspense>
   </div>
 );
 

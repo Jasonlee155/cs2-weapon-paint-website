@@ -3,27 +3,47 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
-    "dev": "node scripts/dev.mjs",
-    "dev:frontend": "pnpm --dir frontend run dev",
-    "dev:backend": "node scripts/bump-cache-version.mjs && php -S 127.0.0.1:8080 -t backend backend/router.php",
-    "cache:bump": "node scripts/bump-cache-version.mjs",
-    "build": "pnpm --dir frontend run build",
-    "lint": "pnpm --dir frontend run lint",
-    "preview": "pnpm --dir frontend run preview",
+    "dev": "concurrently -k -n api,web \"pnpm dev:backend\" \"pnpm dev:frontend\"",
+    "dev:backend": "node --env-file-if-exists=.env --import tsx --watch api/node.ts",
+    "dev:frontend": "pnpm --dir frontend dev",
+    "dev:worker": "wrangler dev",
+    "deploy:worker": "pnpm build:web && wrangler deploy",
+    "db:init": "node --env-file-if-exists=.env scripts/init-db.mjs",
+    "start": "node --env-file-if-exists=.env build/node.js",
+    "build": "pnpm build:api && pnpm build:web",
+    "build:api": "tsc",
+    "build:web": "pnpm --dir frontend build && node scripts/catalog.mjs",
+    "typecheck": "tsc --noEmit",
+    "test:integration": "node --test tests/v2.test.mjs",
+    "lint": "pnpm --dir frontend lint",
+    "preview": "pnpm start",
     "plugin:fetch": "node scripts/sync-plugin-data.mjs --fetch",
     "plugin:sync": "node scripts/sync-plugin-data.mjs",
     "plugin:update": "node scripts/sync-plugin-data.mjs --fetch --sync",
     "skins:images": "node scripts/patch-skin-images.mjs",
     "images:mirror": "node scripts/mirror-images.mjs",
     "images:check": "node scripts/mirror-images.mjs --check",
-    "textures:manifest": "node scripts/build-3d-manifest.mjs",
-    "release": "node scripts/make-release.mjs"
+    "textures:manifest": "node scripts/build-3d-manifest.mjs"
   },
   "dependencies": {
-    "fs-extra": "^11.3.1"
+    "@hono/node-server": "^2.2.0",
+    "fast-png": "^8.0.0",
+    "hono": "^4.13.28",
+    "mysql2": "^3.27.0",
+    "qrcode-generator": "^2.0.4"
   },
   "devDependencies": {
-    "sharp": "^0.35.3"
+    "@types/node": "^24.19.5",
+    "concurrently": "^9.2.1",
+    "fs-extra": "^11.3.1",
+    "jsqr": "1.4.0",
+    "sharp": "^0.35.3",
+    "tsx": "^4.23.18",
+    "typescript": "^6.0.0",
+    "wrangler": "^4.177.0"
   }
 }

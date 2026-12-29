@@ -1,2 +1,6 @@
-allowBuilds:
-  sharp: true
+packages:
+  - frontend
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
+  - workerd

@@ -11,7 +11,7 @@ function qrQueryRoute() {
     configureServer(server) {
       server.middlewares.use((req, _res, next) => {
         if (req.url?.startsWith('/?qr=')) {
-          req.url = `/qr.php${req.url.slice(1)}`
+          req.url = `/api/qr.php${req.url.slice(1)}`
         }
         next()
       })
@@ -36,17 +36,7 @@ export default defineConfig({
         target: 'http://127.0.0.1:8080',
         changeOrigin: true,
       },
-      '/qr.php': {
-        target: 'http://127.0.0.1:8080',
-        changeOrigin: true,
-      },
-      // Lokalne testy: /api/* → PHP built-in server (pnpm run dev)
-      '/api': {
-        target: 'http://127.0.0.1:8080',
-        changeOrigin: true,
-        cookieDomainRewrite: '',
-        rewrite: (p) => p.replace(/^\/api/, ''),
-      },
+      '/api': 'http://127.0.0.1:8080',
       // LielXD 3D models/textures/HDRI - same-origin proxy (CORS-safe, streamed)
       '/lielxd': {
         target:

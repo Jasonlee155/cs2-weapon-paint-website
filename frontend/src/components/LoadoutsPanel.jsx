@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { postApi, invalidateApiCache } from '../lib/postApi'
 import { askConfirm, showToast } from '../lib/dialogs'
-import { fetchJsonCached } from '../lib/dataCache'
+import { useCatalog } from './useCatalog'
 import { useI18n } from '../i18n/I18nProvider'
 import '../styles/Loadouts.css'
 
@@ -45,7 +45,7 @@ export default function LoadoutsPanel({ team, onApplied }) {
   const [tab, setTab] = useState('mine') // mine | public
   const [loadouts, setLoadouts] = useState([])
   const [publicLoadouts, setPublicLoadouts] = useState([])
-  const [skinsCatalog, setSkinsCatalog] = useState([])
+  const skinsCatalog = useCatalog('/data/skins_en.json', open)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [saveOpen, setSaveOpen] = useState(false)
@@ -70,9 +70,6 @@ export default function LoadoutsPanel({ team, onApplied }) {
   }, [])
 
   // Prefetch mine list for the header badge count (not only when dropdown opens)
-  useEffect(() => {
-    fetchJsonCached('/data/skins_en.json').then(setSkinsCatalog).catch(() => {})
-  }, [])
 
   useEffect(() => {
     let cancelled = false

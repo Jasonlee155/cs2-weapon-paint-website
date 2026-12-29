@@ -41,7 +41,7 @@ export default {
   "cookieAccept": "接受",
   "cookieSettings": "Cookie 设置",
   "cookieSessionPurpose": "通过 Steam OpenID（HttpOnly 会话）保持登录状态。",
-  "cookieSessionDuration": "最长 30 天（滚动续期）或直到退出登录，PHP/开发服务器重启后仍有效",
+  "cookieSessionDuration": "直到退出登录或会话过期（默认 30 天）",
   "cookieConsentPurpose": "保存你的 Cookie 同意选择（localStorage）。",
   "cookieConsentDuration": "直到你清除网站数据",
   "cookieConsentCookiePurpose": "在 localStorage 被清除时保存同意选择的备份。",

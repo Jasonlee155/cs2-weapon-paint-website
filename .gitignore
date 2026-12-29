@@ -1,13 +1,9 @@
-# --- BACKEND (PHP) ---
-backend/OLD/
-backend/.vscode/
+/build/
+/.wrangler/
+.dev.vars*
+.env.local
 backend/config.php
-backend/storage/sessions/*
-!backend/storage/sessions/.gitignore
-backend/storage/cache/*
-!backend/storage/cache/.gitignore
-backend/storage/ratelimit/*
-!backend/storage/ratelimit/.gitignore
+backend/storage/
 
 # --- FRONTEND (React + Vite) ---
 frontend/node_modules/
@@ -16,7 +12,7 @@ frontend/.env
 # --- PLUGIN (Nereziel/cs2-WeaponPaints clone) ---
 plugin/
 
-# --- SAMPLE (optional LielXD reference clone; not required at runtime) ---
+# --- SAMPLE (optional LielXD reference clone) ---
 sample/
 
 # --- MISC ---

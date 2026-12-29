@@ -26,6 +26,9 @@ export function registerServiceWorker() {
       })
   }
 
-  if (document.readyState === 'complete') register()
-  else window.addEventListener('load', register)
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', register, { once: true })
+  } else {
+    register()
+  }
 }

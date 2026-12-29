@@ -1,74 +1,29 @@
-/** In-memory + sessionStorage cache for JSON catalogs. */
-
+// Share the parsed catalog for this page only. On reload the browser can
+// revalidate with ETags without synchronously serializing MBs to Web Storage.
 const mem = new Map()
-const PREFIX = 'wp_json_v3:'
-
-function fromSession(url) {
-  try {
-    const raw = sessionStorage.getItem(PREFIX + url)
-    if (!raw) return null
-    return JSON.parse(raw)
-  } catch {
-    return null
-  }
-}
-
-function toSession(url, data) {
-  try {
-    sessionStorage.setItem(PREFIX + url, JSON.stringify(data))
-  } catch {
-    /* quota */
-  }
-}
 
 export function fetchJsonCached(url) {
   if (mem.has(url)) return mem.get(url)
-
-  const cached = fromSession(url)
-  if (cached != null) {
-    const resolved = Promise.resolve(cached)
-    mem.set(url, resolved)
-    // soft revalidate
-    fetch(url)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!data) return
-        toSession(url, data)
-        mem.set(url, Promise.resolve(data))
-      })
-      .catch(() => {})
-    return resolved
-  }
-
-  const pending = fetch(url)
-    .then((r) => {
-      if (!r.ok) throw new Error(`HTTP ${r.status}`)
-      return r.json()
+  const pending = fetch(url, { cache: 'no-cache' })
+    .then((response) => {
+      if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`)
+      return response.json()
     })
-    .then((data) => {
-      toSession(url, data)
-      mem.set(url, Promise.resolve(data))
-      return data
-    })
-    .catch((err) => {
+    .catch((error) => {
       mem.delete(url)
-      throw err
+      throw error
     })
-
   mem.set(url, pending)
   return pending
 }
 
-const CATALOG_URLS = [
-  '/weapons.json',
-  '/data/skins_en.json',
-  '/data/agents_en.json',
-  '/data/gloves_en.json',
-  '/data/wp3d-available.json',
-]
-
-export function prefetchWeaponCatalogs() {
-  return Promise.allSettled(CATALOG_URLS.map((url) => fetchJsonCached(url)))
+export async function fetchCatalog(url) {
+  const rows = await fetchJsonCached(url)
+  if (!Array.isArray(rows)) {
+    mem.delete(url)
+    throw new Error(`Invalid catalog: ${url}`)
+  }
+  return rows
 }
 
 export function preloadImages(urls, { concurrency = 8, limit = 48 } = {}) {
@@ -94,8 +49,9 @@ export function preloadImagesIdle(urls, opts) {
     preloadImages(urls, opts)
   }
   if (typeof requestIdleCallback === 'function') {
-    requestIdleCallback(run, { timeout: 1200 })
-  } else {
-    setTimeout(run, 40)
+    const id = requestIdleCallback(run, { timeout: 1200 })
+    return () => cancelIdleCallback(id)
   }
+  const id = setTimeout(run, 40)
+  return () => clearTimeout(id)
 }

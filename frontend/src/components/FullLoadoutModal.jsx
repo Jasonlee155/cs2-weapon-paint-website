@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { postApi, invalidateApiCache } from '../lib/postApi'
 import { askConfirm, getConfirmState } from '../lib/dialogs'
-import { fetchJsonCached } from '../lib/dataCache'
+import { fetchCatalog } from '../lib/dataCache'
+import { useCatalog } from './useCatalog'
 import { buildTeamLoadout, skinIsCustomized } from '../lib/loadoutBuild'
 import { getWeaponLabel } from '../lib/weaponDisplay'
 import { useI18n } from '../i18n/I18nProvider'
@@ -111,82 +112,61 @@ export default function FullLoadoutModal({ open, onClose, onChanged }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
-  const [itemsT, setItemsT] = useState([])
-  const [itemsCT, setItemsCT] = useState([])
+  const [data, setData] = useState(null)
 
   const load = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      const [weaponsBase, skinMap, glovesJson, musicJson, pinsJson, agentsJson] =
-        await Promise.all([
-          fetchJsonCached('/weapons.json'),
-          fetchJsonCached('/data/skins_en.json'),
-          fetchJsonCached('/data/gloves_en.json'),
-          fetchJsonCached('/data/music_en.json'),
-          fetchJsonCached('/data/collectibles_en.json'),
-          fetchJsonCached('/data/agents_en.json'),
-        ])
-
-      // One DB connection for T+CT (was 6 parallel PHP requests)
-      const boot = await postApi(
-        'skins.php',
-        { action: 'bootstrap_both', team: 'T' },
-        { ttlMs: 3000 },
-      )
-      if (boot?.errorDB) throw new Error(boot.errorDB)
-
-      const glovesData = boot.gloves || { gloves_models: [], gloves_skins: [] }
-      const rowsT = Array.isArray(boot.t?.skins) ? boot.t.skins : []
-      const rowsCT = Array.isArray(boot.ct?.skins) ? boot.ct.skins : []
-
-      setItemsT(
-        buildTeamLoadout({
-          weaponsBase,
-          skinsRows: rowsT,
-          skinMap,
-          glovesJson,
-          glovesData,
-          knifeEquipped: boot.t?.knife || 'weapon_knife',
-          team: 'T',
-          musicJson,
-          pinsJson,
-          musicId: boot.t?.music_id ?? null,
-          pinId: boot.t?.pin_id ?? null,
-          agentModel: boot.agents?.agent_t ?? null,
-          agentsJson,
-        }),
-      )
-      setItemsCT(
-        buildTeamLoadout({
-          weaponsBase,
-          skinsRows: rowsCT,
-          skinMap,
-          glovesJson,
-          glovesData,
-          knifeEquipped: boot.ct?.knife || 'weapon_knife',
-          team: 'CT',
-          musicJson,
-          pinsJson,
-          musicId: boot.ct?.music_id ?? null,
-          pinId: boot.ct?.pin_id ?? null,
-          agentModel: boot.agents?.agent_ct ?? null,
-          agentsJson,
-        }),
-      )
+      const [weaponsBase, boot] = await Promise.all([
+        fetchCatalog('/weapons.json'),
+        postApi('skins.php', { action: 'bootstrap_both', team: 'T' }, { ttlMs: 3000 }),
+      ])
+      setData({ weaponsBase, boot })
     } catch (err) {
-      console.error(err)
       setError(err.message || String(err))
-      setItemsT([])
-      setItemsCT([])
+      setData(null)
     } finally {
       setLoading(false)
     }
   }, [])
 
+  const boot = data?.boot
+  const skinMap = useCatalog('/data/skins_en.json', Boolean(boot?.t?.skins?.length || boot?.ct?.skins?.length))
+  const glovesJson = useCatalog('/data/gloves_en.json', Boolean(boot?.gloves?.gloves_models?.length))
+  const musicJson = useCatalog('/data/music_en.json', Number(boot?.t?.music_id) > 0 || Number(boot?.ct?.music_id) > 0)
+  const pinsJson = useCatalog('/data/collectibles_en.json', Number(boot?.t?.pin_id) > 0 || Number(boot?.ct?.pin_id) > 0)
+  const agentsJson = useCatalog('/data/agents_en.json', Boolean(boot?.agents?.agent_t || boot?.agents?.agent_ct))
+
+  const [itemsT, itemsCT] = useMemo(() => {
+    if (!data) return [[], []]
+    return ['T', 'CT'].map((team) => {
+      const key = team.toLowerCase()
+      const row = boot[key]
+      return buildTeamLoadout({
+        weaponsBase: data.weaponsBase,
+        skinsRows: Array.isArray(row?.skins) ? row.skins : [],
+        skinMap,
+        glovesJson,
+        glovesData: boot.gloves,
+        knifeEquipped: row?.knife,
+        team,
+        musicJson,
+        pinsJson,
+        musicId: row?.music_id,
+        pinId: row?.pin_id,
+        agentModel: boot.agents?.[`agent_${key}`],
+        agentsJson,
+      })
+    })
+  }, [data, boot, skinMap, glovesJson, musicJson, pinsJson, agentsJson])
+
+  useEffect(() => {
+    if (open) load()
+  }, [open, load])
+
   useEffect(() => {
     if (!open) return undefined
-    load()
     const onKey = (e) => {
       if (e.key === 'Escape') {
         if (getConfirmState()) return
@@ -195,7 +175,7 @@ export default function FullLoadoutModal({ open, onClose, onChanged }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, load, onClose])
+  }, [open, onClose])
 
   if (!open) return null
 

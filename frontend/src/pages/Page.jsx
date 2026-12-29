@@ -9,7 +9,6 @@ import {
 } from '../components/HeaderMenus'
 import { useI18n } from '../i18n/I18nProvider'
 import { apiUrl } from '../lib/api'
-import { prefetchWeaponCatalogs } from '../lib/dataCache'
 import SiteFooter from '../components/SiteFooter'
 import '../styles/Page.css'
 
@@ -21,18 +20,6 @@ export default function Page({ user, team, setTeam, category, setCategory }) {
     document.body.classList.add('skinspage')
     document.body.classList.remove('login-page')
     return () => document.body.classList.remove('skinspage')
-  }, [])
-
-  useEffect(() => {
-    const idle = () => {
-      prefetchWeaponCatalogs()
-    }
-    if (typeof requestIdleCallback === 'function') {
-      const id = requestIdleCallback(idle, { timeout: 800 })
-      return () => cancelIdleCallback?.(id)
-    }
-    const tmr = setTimeout(idle, 100)
-    return () => clearTimeout(tmr)
   }, [])
 
   const handleLogout = () => {

@@ -1,6 +1,6 @@
 # CS2 Weapon Paints Website
 
-React + Vite frontend and PHP backend for customizing Counter-Strike 2 weapon skins on your own servers. Works with the [CounterStrikeSharp Weapon Paint plugin](https://github.com/Nereziel/cs2-WeaponPaints/tree/main/server).
+React + Vite with a TypeScript/Hono API for Node.js and Cloudflare Workers. V2 keeps the [CounterStrikeSharp Weapon Paint plugin](https://github.com/Nereziel/cs2-WeaponPaints/tree/main/server) MySQL schema, equipment formats, and game QR login URLs. No PHP runtime, D1, or plugin migration required.
 
 Educational / hobby project. Not affiliated with Valve, Steam, or Counter-Strike. Use on your own servers at your own risk.
 
@@ -72,104 +72,59 @@ Screenshots live in the repo under [`readme/`](readme/) so they stay with the pr
 - i18n: English, Polish, German, French, Russian, Ukrainian, Simplified Chinese
 - PWA-ready frontend assets
 
-## Structure
+## V2 setup
 
-```
-/
-  frontend/     React (Vite) UI
-  backend/      PHP API, Steam auth, MySQL
-  readme/       README screenshots (tracked in git)
-  scripts/      Dev helpers (plugin data, 3D manifest, …)
-```
+Use Node.js 24 and pnpm 10.33.0. From the repository root:
 
-Config template: `backend/config.sample.php` (copy to `config.php`, never commit secrets).
-
-## Production setup
-
-1. Download the latest [release](../../releases) (prebuilt frontend + `api/` PHP backend), **or** build locally with `pnpm release` (writes ready-to-upload `releases/newest-release/` folder).
-2. Copy `api/config.sample.php` to `api/config.php` and set:
-
-- Steam Web API key
-- A long random `GAME_SERVER_API_KEY` shared only with the CS2 plugin
-- Domain name
-- MySQL host, port, database, user, password
-
-3. Upload the contents of `releases/newest-release/` to your host document root (or a subdirectory).
-4. Open your domain over HTTPS.
-
-Requirements: PHP with PDO MySQL, HTTPS, writable session storage under the API.
-
-No frontend build step is required for the release folder.
-
-## Local development
-
-Prefer **pnpm**.
-
-1. Backend config:
-
-```bash
-cp backend/config.sample.php backend/config.php
+```sh
+pnpm install --frozen-lockfile
+cp .env.example .env
+node -p "require('node:crypto').randomBytes(32).toString('hex')"
 ```
 
-Edit Steam key, domain, and DB settings.
+Save the generated value as `SESSION_SECRET` in `.env`. Set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, `STEAM_API_KEY` and the game plugin's existing `GAME_SERVER_API_KEY`. The game integration is disabled when that key is empty. Keep secrets private. For local development use `DOMAIN_NAME=http://localhost:5173`.
 
-1. Frontend API URL (example):
+For remote Node-to-MySQL connections use `DB_SSL=true` and, for a private CA, `DB_SSL_CA` (PEM with `\n` separators). For a trusted local network using `caching_sha2_password` without TLS, set `DB_SERVER_PUBLIC_KEY` to the database server's trusted **public** PEM instead. This pins authentication only; it does not encrypt queries. For deployed Workers, configure database TLS on Hyperdrive itself.
+- **Existing V1 database:** point V2 at the same database. No automatic DDL runs on startup or during requests. No plugin changes. Existing PHP sessions and unconsumed QR links do not transfer: sign in or issue a fresh `!cskin` QR. Back up the database before changing production software.
+- **Fresh database:** create an empty MySQL database, then run `pnpm db:init` once. `api/schema.sql` creates only missing tables, never alters existing ones. Older installations lacking V1 columns must be upgraded to the V1 schema before switching.
+- **Assets:** run `pnpm images:mirror` once for local images before building, or supply a hosted `ASSET_BASE_URL` serving the same `/img/` paths for production. Keep the catalog and assets at the same version. Optional `BETA_3D=true`; set `VITE_WP3D_ASSET_BASE` at build time to serve models and textures from your own authorized mirror.
 
-```bash
-cp frontend/.env.sample frontend/.env.development
+```sh
+pnpm dev                     # Vite :5173, Hono :8080
+pnpm build                   # TypeScript and optimized web assets
+pnpm start                   # Node serves dist/ and the API on :8080
 ```
 
-Set `VITE_API_URL` to your local API (for example `http://127.0.0.1:8080/`).
+For a production build, set `DOMAIN_NAME` to the browser's exact HTTPS origin (including a non-default port). The browser and API use the same origin. Node binds to loopback by default; set `HOST=0.0.0.0` when running inside a container. `GET /api/` checks liveness and `GET /api/ready` checks access to the player skins table. API paths ending in `.php` are HTTP contracts served by Hono, not scripts.
 
-1. Install and run:
+The signed HttpOnly session cookie contains a SteamID and an absolute expiry (`SESSION_LIFETIME`, default 30 days). Logout removes the browser cookie; rotate the shared `SESSION_SECRET` to invalidate all sessions and pending QR links. This mode has no per-device server-side revocation. Node uses per-process request limits (`API_RATE_LIMIT`, `API_RATE_WINDOW`); configure a shared edge policy when scaling horizontally.
 
-```bash
-pnpm install
-pnpm --dir frontend install
-pnpm dev
+## Docker Compose
+
+Set `SITE_DOMAIN` to the hostname, `DOMAIN_NAME` to the matching HTTPS origin, and use a MySQL host reachable **from the container**. Caddy manages HTTPS on ports 80/443. No database container is started. The default image builds and checks the local image catalog independently of the React and API builds. When hosting assets separately, set both `WP_SKIP_IMAGE_MIRROR=1` and `ASSET_BASE_URL` in `.env` for local builds.
+
+```sh
+docker compose build
+# Fresh database only: docker compose run --rm weapon-paints node scripts/init-db.mjs
+docker compose up -d --no-build
 ```
 
-Or separately:
+The release workflow publishes `ghcr.io/<owner>/<repository>:<tag>` on `v2.*` tags after checks. To use a published image, set `WP_IMAGE` to the exact image/tag, then run `docker compose pull && docker compose up -d --no-build`. Switch back to a previous tag to roll back. Keep `.env`, `Caddyfile`, and `docker-compose.yml` together.
 
-```bash
-pnpm dev:backend    # PHP on 127.0.0.1:8080
-pnpm dev:frontend   # Vite (default http://localhost:5173)
+## Cloudflare Workers
+
+Build with `pnpm build:web`. Use a [MySQL Hyperdrive](https://developers.cloudflare.com/hyperdrive/examples/connect-to-mysql/) configuration **with query caching disabled** for immediate read-after-write behavior. Add the actual binding ID and origin to `wrangler.jsonc` before deploying:
+
+```jsonc
+"hyperdrive": [{ "binding": "HYPERDRIVE", "id": "your-hyperdrive-id" }],
+"vars": { "DOMAIN_NAME": "https://skins.example.com", "ASSET_BASE_URL": "https://assets.example.com" }
 ```
 
-Use `http://localhost:5173` so the session cookie works with the API.
+Set `SESSION_SECRET`, `GAME_SERVER_API_KEY` and `STEAM_API_KEY` via `pnpm exec wrangler secret put NAME`. For `pnpm dev:worker`, put secrets in `.dev.vars` instead, set `DOMAIN_NAME` to the local Worker origin, and supply `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` for local MySQL. Use `pnpm deploy:worker` to publish. Optionally bind a Workers rate limiter named `LIMITER`; without it, rate limits are per isolate. Standard Workers hosting is not a guarantee of mainland China connectivity.
 
-Optional beta 3D in `backend/config.php`:
+## Checks
 
-```php
-define('BETA_3D', true);
-```
-
-Optional HTTP to HTTPS redirect:
-
-- `SSL_REDIRECT` in `config.php` only covers **PHP API** (`/api/…`).
-- Whole-site redirect (HTML + assets) is in `frontend/public/.htaccess` (copied into release root). On shared hosting that is usually what you need for `http://…` → `https://…`.
-
-```php
-define('SSL_REDIRECT', true);
-```
-
-Optional API protection (defaults apply if omitted):
-
-```php
-define('API_RATE_LIMIT', 120);      // requests / window (0 = off)
-define('API_RATE_WINDOW', 60);      // seconds
-define('API_READ_CACHE_TTL', 5);    // skip MySQL for identical reads (0 = off)
-define('QR_LOGIN_TTL', 300);         // one-time QR login lifetime in seconds
-```
-
-Cache build id (`backend/storage/cache/CACHE_VERSION`) is bumped automatically by `pnpm dev` and `pnpm release`, which also wipes PHP read/rate-limit cache files. Manual: `pnpm cache:bump`.
-
-## Steam auth
-
-- Login via `backend/steamauth/`
-- Session cookie: `wp_session` (HttpOnly)
-- Logout: `steamauth/logout.php`
-- Player skins: `wp_player_skins` (and related knife/gloves/loadout tables)
+`pnpm typecheck`, `pnpm build`, `pnpm exec wrangler deploy --dry-run`. `pnpm test:integration` requires a compiled API and a **local test MySQL** user with create/drop database privileges (`TEST_MYSQL_PORT`, `TEST_MYSQL_USER`, `TEST_MYSQL_PASSWORD`). It creates and removes a randomly named isolated database, never the configured site database.
 
 ## Data and images
 
@@ -178,18 +133,11 @@ Weapon definitions, stickers, keychains, and many skin images come from [Nerezie
 Helper scripts (from repo root):
 
 - `pnpm plugin:update` - fetch/sync plugin data
-- `pnpm images:mirror` - download all remote catalog images (skins, stickers,
-  keychains, music kits, agents, collectibles) into `frontend/public/img/` as
-  WebP and rewrite `frontend/public/data/*_en.json` to point at the local
-  copies (`image_remote` keeps the original URL as fallback). Required once
-  after a fresh clone and after every `plugin:update`; Docker builds run it
-  automatically (set `WP_SKIP_IMAGE_MIRROR=1` to skip).
-- `pnpm images:check` - verify every referenced image exists locally
-- `pnpm textures:manifest` - 3D texture availability manifest
+- `pnpm images:mirror` - restore missing images under `frontend/public/img/` and convert to WebP; repeat after `plugin:update`. Use `--force` to refresh changed images sharing the same ID.
+- `pnpm images:check` - require referenced catalog images to exist locally.
+- `pnpm textures:manifest` - update the 3D availability manifest.
 
-Mirrored images are git-ignored: they are re-fetched at build/release time so
-the site serves everything from its own origin (no GitHub raw / Steam CDN at
-runtime).
+Mirrored images are git-ignored. Production JSON omits `image_remote`; keep the source catalogs for rebuilding. Steam authentication and user avatars still use external services.
 
 ## Legal
 

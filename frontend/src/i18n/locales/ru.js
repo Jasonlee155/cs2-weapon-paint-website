@@ -48,7 +48,7 @@ export default {
   cookieSettings: "Настройки cookies",
   cookieSessionPurpose: "Сохраняет вход через Steam OpenID (HttpOnly).",
   cookieSessionDuration:
-    "До 30 дней (скользящий) или до выхода - переживает перезапуск PHP/dev",
+    "До выхода или истечения срока сеанса (по умолчанию 30 дней)",
   cookieConsentPurpose: "Сохраняет ваш выбор cookies (localStorage).",
   cookieConsentDuration: "Пока не очистите данные сайта",
   cookieConsentCookiePurpose:

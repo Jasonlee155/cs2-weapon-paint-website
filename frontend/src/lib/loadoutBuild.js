@@ -1,4 +1,4 @@
-import { CATEGORY_ORDER } from './weaponDisplay'
+import { CATEGORY_ORDER, resolveWeaponDefindex } from './weaponDisplay'
 
 export function toWeaponKnifeId(name) {
   const raw = String(name || '').trim()
@@ -64,28 +64,9 @@ export function formatSkinPaintLabel(paintName) {
   return label
 }
 
-export function resolveCardSkinName(weapon, dbSkin, paintNameByKey) {
-  if (
-    weapon?.type === 'gloves' ||
-    weapon?.type === 'music' ||
-    weapon?.type === 'pin' ||
-    weapon?.type === 'agent'
-  ) {
-    return formatSkinPaintLabel(weapon.paintLabel) || weapon.paintLabel || null
-  }
-  const paint = Number(dbSkin?.weapon_paint_id)
-  if (!Number.isFinite(paint) || paint <= 0) return null
-  const def = Number(dbSkin.weapon_defindex)
-  if (!Number.isFinite(def)) return null
-  return formatSkinPaintLabel(paintNameByKey.get(`${def}:${paint}`))
-}
-
-export function buildPaintNameMap(skinMap) {
-  const pMap = new Map()
-  for (const s of skinMap || []) {
-    pMap.set(`${Number(s.weapon_defindex)}:${Number(s.paint)}`, s.paint_name)
-  }
-  return pMap
+export function resolveCardSkinName(weapon) {
+  const label = formatSkinPaintLabel(weapon.paintLabel)
+  return label || (weapon.category === 'Other' ? weapon.paintLabel : null)
 }
 
 function catalogRowById(list, id) {
@@ -93,17 +74,14 @@ function catalogRowById(list, id) {
   return (list || []).find((row) => Number(row.id) === Number(id)) || null
 }
 
-/**
- * Build loadout weapon cards for one team
- * (changed skins + equipped knife + painted gloves + music/pin/agent when set).
- */
-export function buildTeamLoadout({
+// Derive cards from the equipped IDs first. Images and display names can
+// arrive independently, without replacing edits or blocking the base list.
+export function buildTeamWeapons({
   weaponsBase,
   skinsRows,
   skinMap,
   glovesJson,
   glovesData,
-  knifeEquipped,
   team,
   musicJson = [],
   pinsJson = [],
@@ -112,8 +90,21 @@ export function buildTeamLoadout({
   agentModel = null,
   agentsJson = [],
 }) {
-  const paintNameByKey = buildPaintNameMap(skinMap)
-  const knifeId = toWeaponKnifeId(knifeEquipped)
+  const byDef = new Map()
+  for (const row of skinsRows) {
+    const def = Number(row.weapon_defindex)
+    if (!byDef.has(def)) byDef.set(def, row)
+  }
+  const equippedPaints = new Map()
+  if (byDef.size) {
+    for (const skin of skinMap) {
+      const def = Number(skin.weapon_defindex)
+      const row = byDef.get(def)
+      if (row && Number(row.weapon_paint_id) === Number(skin.paint)) {
+        equippedPaints.set(def, skin)
+      }
+    }
+  }
 
   const mergedGloves = (glovesData?.gloves_models || []).map((model) => {
     const skin = glovesData.gloves_skins?.find(
@@ -160,22 +151,7 @@ export function buildTeamLoadout({
     (w) => w.team === 'Both' || w.team === team,
   )
 
-  const withImages = filtered.map((w) => {
-    const dbSkin = skinsRows.find(
-      (s) => Number(s.weapon_defindex) === Number(w.cs2_id),
-    )
-    if (dbSkin) {
-      const matchedSkin = (skinMap || []).find(
-        (s) =>
-          Number(s.weapon_defindex) === Number(dbSkin.weapon_defindex) &&
-          Number(s.paint) === Number(dbSkin.weapon_paint_id),
-      )
-      if (matchedSkin?.image) return { ...w, image: matchedSkin.image }
-    }
-    return { ...w }
-  })
-
-  const weapons = withImages.map((w) => {
+  return filtered.map((w) => {
     if (w.name === 'tt_gloves') {
       return {
         ...w,
@@ -231,47 +207,46 @@ export function buildTeamLoadout({
         image:
           agentRow?.image ||
           (w.name === 'ct_agent' ? '/agents/ct_sas.png' : '/agents/tt_phoenix.png'),
-        paintLabel: agentRow?.agent_name || agentRow?.name || null,
+        paintLabel: agentRow?.agent_name || agentRow?.name || (!agentModel || agentModel === 'null' ? 'Agent | Default' : null),
       }
     }
-    return w
+    const def = resolveWeaponDefindex(w)
+    const dbSkin = byDef.get(def)
+    if (!dbSkin) return w
+    const paint = equippedPaints.get(def)
+    return {
+      ...w,
+      dbSkin,
+      image: paint?.image || w.image,
+      paintLabel: Number(dbSkin.weapon_paint_id) > 0 ? paint?.paint_name : null,
+    }
   })
+}
 
-  const items = weapons
+export function selectLoadoutWeapons(weapons, knifeEquipped, team) {
+  return weapons
     .filter((w) => {
-      if (w.name === 'knife') return false
-      if (!weaponBelongsToTeamView(w, team)) return false
-      if (w.category === 'Knife') {
-        return knifeMatches(knifeId, w.name)
-      }
-      if (w.type === 'music' && Number(w.musicId) > 0) return true
-      if (w.type === 'pin' && Number(w.pinId) > 0) return true
-      if (w.type === 'agent' && w.model && w.model !== 'null') return true
-      const def = Number(w.cs2_id ?? w.defindex)
-      const dbSkin = Number.isFinite(def)
-        ? skinsRows.find((s) => Number(s.weapon_defindex) === def)
-        : null
-      if (skinIsCustomized(dbSkin)) return true
-      if (w.type === 'gloves' && Number(w.paint) > 0) return true
-      return false
-    })
-    .map((w) => {
-      const def = Number(w.cs2_id ?? w.defindex)
-      const dbSkin = Number.isFinite(def)
-        ? skinsRows.find((s) => Number(s.weapon_defindex) === def)
-        : null
-      return {
-        weapon: w,
-        dbSkin,
-        skinName: resolveCardSkinName(w, dbSkin, paintNameByKey),
-        defindex: Number.isFinite(def) && def > 0 ? def : null,
-      }
+      if (w.name === 'knife' || !weaponBelongsToTeamView(w, team)) return false
+      if (w.category === 'Knife') return knifeMatches(knifeEquipped, w.name)
+      if (w.type === 'music') return Number(w.musicId) > 0
+      if (w.type === 'pin') return Number(w.pinId) > 0
+      if (w.type === 'agent') return w.model && w.model !== 'null'
+      if (w.type === 'gloves') return Number(w.paint) > 0
+      return skinIsCustomized(w.dbSkin)
     })
     .sort((a, b) => {
-      const ia = CATEGORY_ORDER.indexOf(a.weapon.category)
-      const ib = CATEGORY_ORDER.indexOf(b.weapon.category)
+      const ia = CATEGORY_ORDER.indexOf(a.category)
+      const ib = CATEGORY_ORDER.indexOf(b.category)
       return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib)
     })
+}
 
-  return items
+export function buildTeamLoadout(options) {
+  const weapons = buildTeamWeapons(options)
+  return selectLoadoutWeapons(weapons, options.knifeEquipped, options.team).map((weapon) => ({
+    weapon,
+    dbSkin: weapon.dbSkin,
+    skinName: resolveCardSkinName(weapon),
+    defindex: resolveWeaponDefindex(weapon),
+  }))
 }

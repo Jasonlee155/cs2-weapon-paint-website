@@ -1,9 +1,9 @@
-import React, { useEffect, useState, useCallback, useDeferredValue, useMemo } from 'react'
+import { lazy, Suspense, useEffect, useState, useCallback, useDeferredValue, useMemo } from 'react'
 import './../styles/WeaponCustomizer.css'
 import StickerPopup from './StickerPopupUI'
 import KeychainPopup from './KeychainPopup'
 import StickerPlacementPanel from './StickerPlacementPanel'
-import Weapon3DPreview, { Weapon3DTour } from './Weapon3DPreview'
+import { useCatalog } from './useCatalog'
 import { useI18n } from '../i18n/I18nProvider'
 import { getWeaponLabel, resolveWeaponDefindex } from '../lib/weaponDisplay'
 import { loadWp3dManifest, skinHas3dPreview } from '../lib/wp3dAvailability'
@@ -13,9 +13,19 @@ import {
   STICKER_SLOT_COUNT,
 } from '../lib/stickerFormat'
 import { loadSiteConfig } from '../lib/siteConfig'
-import { fetchJsonCached } from '../lib/dataCache'
+import { fetchCatalog } from '../lib/dataCache'
 import { askConfirm } from '../lib/dialogs'
-import '../styles/Weapon3DPreview.css'
+
+const Weapon3DPreview = lazy(() => import('./Weapon3DPreview'))
+const Weapon3DTour = lazy(() => import('./Weapon3DTour'))
+
+function savedStickerSlots(saved) {
+  return Array.from({ length: STICKER_SLOT_COUNT }, (_, i) => {
+    const slot = saved?.[i]
+    if (!slot) return null
+    return mergeStickerWithCatalog(typeof slot === 'object' ? slot : { id: slot })
+  })
+}
 
 export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
   const { t } = useI18n()
@@ -26,15 +36,13 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
   const [nametag, setNametag] = useState('')
   const [statTrakEnabled, setStatTrakEnabled] = useState(false)
   const [statTrakKills, setStatTrakKills] = useState(0)
-  const [keychains, setKeychains] = useState([])
   const [keychainId, setKeychainId] = useState('')
   const [offsetX, setOffsetX] = useState(0)
   const [offsetY, setOffsetY] = useState(0)
   const [offsetZ, setOffsetZ] = useState(0)
   const [keychainSeed, setKeychainSeed] = useState(0)
   const [applyBothTeams, setApplyBothTeams] = useState(true)
-  const [stickers, setStickers] = useState([])
-  const [selectedStickers, setSelectedStickers] = useState(() => emptyStickerSlots())
+  const [selectedStickers, setSelectedStickers] = useState(() => savedStickerSlots(weapon.savedStickers))
   const [activeStickerSlot, setActiveStickerSlot] = useState(0)
   const [showStickerPopup, setShowStickerPopup] = useState(false)
   const [showKeychainPopup, setShowKeychainPopup] = useState(false)
@@ -51,6 +59,10 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
   const isMusic = weapon.name.includes('music')
   const isPin = weapon.name.includes('pin')
   const isCustom = weapon.category === 'Other'
+  const show3dToggle = beta3d && !isAgent && !isMusic && !isPin
+  const canUseAddons = !isCustom && !isKnife
+  const stickers = useCatalog('/data/stickers_en.json', canUseAddons && (showStickerPopup || selectedStickers.some(Boolean)))
+  const keychains = useCatalog('/data/keychains_en.json', canUseAddons && (showKeychainPopup || Boolean(keychainId)))
 
   useEffect(() => {
     let cancelled = false
@@ -63,6 +75,7 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
   }, [])
 
   useEffect(() => {
+    if (!show3dToggle) return
     let cancelled = false
     loadWp3dManifest().then((data) => {
       if (!cancelled) setWp3d(data)
@@ -70,7 +83,7 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [show3dToggle])
 
   useEffect(() => {
     setPreviewMode('2d')
@@ -104,7 +117,7 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
     if (isCustom) return undefined
     let cancelled = false
 
-    fetchJsonCached('/data/skins_en.json')
+    fetchCatalog('/data/skins_en.json')
       .then((data) => {
         if (cancelled) return
         const matchingSkins = (data || [])
@@ -122,22 +135,6 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
       })
       .catch((err) => {
         console.error('Failed to load skins catalog:', err)
-      })
-
-    fetchJsonCached('/data/keychains_en.json')
-      .then((data) => {
-        if (!cancelled) setKeychains(data || [])
-      })
-      .catch((err) => {
-        console.error('Failed to load keychains catalog:', err)
-      })
-
-    fetchJsonCached('/data/stickers_en.json')
-      .then((data) => {
-        if (!cancelled) setStickers(data || [])
-      })
-      .catch((err) => {
-        console.error('Failed to load stickers catalog:', err)
       })
 
     return () => {
@@ -160,26 +157,15 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
   }, [weapon, isCustom])
 
   useEffect(() => {
-    if (isCustom) return
     if (!stickers.length) return
-    const saved = weapon.savedStickers
-    if (!saved || !Array.isArray(saved)) {
-      setSelectedStickers(emptyStickerSlots())
-      return
-    }
-    const converted = Array.from({ length: STICKER_SLOT_COUNT }, (_, i) => {
-      const placement = saved[i]
-      if (!placement) return null
-      const catalog = stickers.find((st) => Number(st.id) === Number(placement.id))
-      return mergeStickerWithCatalog(
-        typeof placement === 'object' && placement.id
-          ? placement
-          : { id: placement, schema: 0, x: 0, y: 0, wear: 0, scale: 1, rotation: 0 },
-        catalog,
-      )
-    })
-    setSelectedStickers(converted)
-  }, [stickers, weapon, isCustom])
+    // Placements are authoritative even if the catalog is late or missing.
+    // Enrich the current slots so a pending request cannot undo an edit.
+    setSelectedStickers((slots) => slots.map((slot) => {
+      if (!slot) return null
+      const catalog = stickers.find((st) => Number(st.id) === Number(slot.id))
+      return mergeStickerWithCatalog(slot, catalog)
+    }))
+  }, [stickers])
 
   useEffect(() => {
     if (!isCustom) return
@@ -196,7 +182,7 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
     if (!isCustom || !isAgent) return undefined
     let cancelled = false
 
-    fetchJsonCached('/data/agents_en.json')
+    fetchCatalog('/data/agents_en.json')
       .then((data) => {
         if (cancelled) return
         const agentSkins = (data || [])
@@ -237,7 +223,7 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
     setWear(weapon.wear ?? 0)
     setSeed(weapon.seed ?? 0)
 
-    fetchJsonCached('/data/gloves_en.json')
+    fetchCatalog('/data/gloves_en.json')
       .then((data) => {
         if (cancelled) return
         const matchingSkins = (data || []).map((skin) => ({
@@ -248,7 +234,7 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
 
         const selected = matchingSkins.find(
           (glove) =>
-            glove.weapon_defindex === weapon.defindex &&
+            Number(glove.weapon_defindex) === Number(weapon.defindex) &&
             Number(glove.paint) === Number(weapon.paint),
         )
         setSelectedSkin(selected || null)
@@ -268,7 +254,7 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
     let cancelled = false
     const url = isMusic ? '/data/music_en.json' : '/data/collectibles_en.json'
 
-    fetchJsonCached(url)
+    fetchCatalog(url)
       .then((data) => {
         if (cancelled) return
         const list = (data || []).map((row, index) => ({
@@ -309,9 +295,9 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
         await onSave({
           type: 'custom',
           other: customType,
-          paint: selectedSkin?.paint ?? 0,
+          paint: selectedSkin?.paint ?? weapon.paint ?? 0,
           team: weapon.team || null,
-          defindex: selectedSkin?.weapon_defindex || 0,
+          defindex: selectedSkin?.weapon_defindex ?? weapon.defindex ?? 0,
           image: selectedSkin?.image || null,
           paint_name: selectedSkin?.paint_name || selectedSkin?.name || null,
           name_main: weapon.name || 'NONE',
@@ -324,7 +310,7 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
         await onSave({
           type: 'custom',
           other: 'music',
-          music_id: selectedSkin?.id ? Number(selectedSkin.id) : 0,
+          music_id: Number(selectedSkin?.id ?? weapon.musicId ?? 0),
           image: selectedSkin?.image || null,
           name_main: weapon.name || 'NONE',
           both_teams: applyBothTeams,
@@ -335,7 +321,7 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
         await onSave({
           type: 'custom',
           other: 'pin',
-          pin_id: selectedSkin?.id ? Number(selectedSkin.id) : 0,
+          pin_id: Number(selectedSkin?.id ?? weapon.pinId ?? 0),
           image: selectedSkin?.image || null,
           name_main: weapon.name || 'NONE',
           both_teams: applyBothTeams,
@@ -350,7 +336,7 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
     }
     await onSave({
       weapon_defindex: defindex,
-      paint: selectedSkin?.paint ?? 0,
+      paint: selectedSkin?.paint ?? weapon.savedPaint ?? 0,
       wear: Math.min(1, Math.max(0, Number(wear) || 0)),
       seed: Math.min(1000, Math.max(0, Math.round(Number(seed) || 0))),
       nametag: (nametag || '').slice(0, 20),
@@ -510,11 +496,23 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
     return Number(selectedSkin?.paint) === Number(skin.paint)
   }
 
-  const show3dToggle = beta3d && !isAgent && !isMusic && !isPin
   const selectedHas3d =
     show3dToggle &&
     Boolean(selectedSkin) &&
     skinHas3dPreview(wp3d, selectedSkin, { isGloves })
+
+  const previewProps = previewMode === '3d' && selectedHas3d ? {
+    weaponName: selectedSkin.weapon_name || weapon.name,
+    defindex: selectedSkin.weapon_defindex ?? weapon.cs2_id ?? weapon.defindex,
+    paint: selectedSkin.paint,
+    legacyModel: Boolean(selectedSkin.legacy_model),
+    isGloves,
+    isKnife,
+    skinLabel: selectedSkin.paint_name,
+    stickers: isKnife || isGloves ? null : selectedStickers,
+    wear,
+    seed,
+  } : null
 
   const filteredSkins = useMemo(() => {
     const q = deferredSkinSearch.toLowerCase().trim()
@@ -625,23 +623,16 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
 
           <div className="wc-hero__stage-row">
             <div className="wc-hero__stage">
-              {previewMode === '3d' && selectedSkin && show3dToggle && selectedHas3d ? (
-                <Weapon3DPreview
-                  weaponName={selectedSkin.weapon_name || weapon.name}
-                  defindex={selectedSkin.weapon_defindex ?? weapon.cs2_id ?? weapon.defindex}
-                  paint={selectedSkin.paint}
-                  legacyModel={Boolean(selectedSkin.legacy_model)}
-                  isGloves={isGloves}
-                  isKnife={isKnife}
-                  skinLabel={selectedSkin.paint_name}
-                  onOpenTour={() => setTourOpen(true)}
-                  stickers={isKnife || isGloves ? null : selectedStickers}
-                  wear={wear}
-                  seed={seed}
-                  activeStickerSlot={activeStickerSlot}
-                  stickerDragEnabled={!isKnife && !isGloves}
-                  onStickerOffsetChange={nudgeStickerOffset}
-                />
+              {previewProps ? (
+                <Suspense fallback={<div className="wc-hero__empty">Loading 3D…</div>}>
+                  <Weapon3DPreview
+                    {...previewProps}
+                    onOpenTour={() => setTourOpen(true)}
+                    activeStickerSlot={activeStickerSlot}
+                    stickerDragEnabled={!isKnife && !isGloves}
+                    onStickerOffsetChange={nudgeStickerOffset}
+                  />
+                </Suspense>
               ) : selectedSkin ? (
                 <img
                   src={selectedSkin.image}
@@ -948,21 +939,10 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
         </div>
       </div>
 
-      {selectedSkin && (
-        <Weapon3DTour
-          open={tourOpen}
-          onClose={() => setTourOpen(false)}
-          weaponName={selectedSkin.weapon_name || weapon.name}
-          defindex={selectedSkin.weapon_defindex ?? weapon.cs2_id ?? weapon.defindex}
-          paint={selectedSkin.paint}
-          legacyModel={Boolean(selectedSkin.legacy_model)}
-          isGloves={isGloves}
-          isKnife={isKnife}
-          skinLabel={selectedSkin.paint_name}
-          stickers={isKnife || isGloves ? null : selectedStickers}
-          wear={wear}
-          seed={seed}
-        />
+      {tourOpen && previewProps && (
+        <Suspense fallback={null}>
+          <Weapon3DTour {...previewProps} onClose={() => setTourOpen(false)} />
+        </Suspense>
       )}
     </div>
   )

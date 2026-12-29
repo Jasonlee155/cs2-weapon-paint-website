@@ -1,10 +1,9 @@
 /* Weapon Paints PWA service worker */
-const CACHE_VERSION = 'wp-pwa-v4'
+const CACHE_VERSION = 'wp-pwa-v5'
 const PRECACHE = [
-  '/',
   '/index.html',
   '/manifest.webmanifest',
-  '/icon.png',
+  '/icons/icon-192.png',
   '/images/Steam_icon_logo.svg',
 ]
 
@@ -36,6 +35,8 @@ self.addEventListener('activate', (event) => {
 function shouldBypass(url) {
   if (url.origin !== self.location.origin) return true
   const path = url.pathname
+  // Catalogs have stable URLs; let HTTP validators check for updates.
+  if (path.endsWith('.json')) return true
   if (path.startsWith('/api')) return true
   if (path.startsWith('/lielxd')) return true
   if (path.startsWith('/images_qr/')) return true
@@ -48,7 +49,7 @@ function shouldBypass(url) {
 
 self.addEventListener('fetch', (event) => {
   const req = event.request
-  if (req.method !== 'GET') return
+  if (req.method !== 'GET' || req.headers.has('range')) return
 
   let url
   try {
@@ -71,9 +72,7 @@ self.addEventListener('fetch', (event) => {
           }
           return res
         })
-        .catch(() =>
-          caches.match('/index.html').then((cached) => cached || caches.match('/')),
-        ),
+        .catch(() => caches.match('/index.html')),
     )
     return
   }

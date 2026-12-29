@@ -2,13 +2,8 @@ import { fetchJsonCached } from './dataCache'
 
 const MANIFEST_URL = '/data/wp3d-available.json'
 
-let manifestPromise = null
-
 export function loadWp3dManifest() {
-  if (!manifestPromise) {
-    manifestPromise = fetchJsonCached(MANIFEST_URL).catch(() => null)
-  }
-  return manifestPromise
+  return fetchJsonCached(MANIFEST_URL).catch(() => null)
 }
 
 export function hasWp3dModel(manifest, key) {

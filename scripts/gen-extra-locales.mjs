@@ -62,7 +62,7 @@ const fr = {
   cookieSettings: "Paramètres des cookies",
   cookieSessionPurpose: "Maintient la session via Steam OpenID (HttpOnly).",
   cookieSessionDuration:
-    "Jusqu’à 30 jours (glissant) ou jusqu’à la déconnexion - survit aux redémarrages PHP/dev",
+    "Jusqu’à la déconnexion ou à l’expiration de la session (30 jours par défaut)",
   cookieConsentPurpose: "Enregistre votre choix de cookies (localStorage).",
   cookieConsentDuration: "Jusqu’à effacement des données du site",
   cookieConsentCookiePurpose:
@@ -319,7 +319,7 @@ const ru = {
   cookieSettings: "Настройки cookies",
   cookieSessionPurpose: "Сохраняет вход через Steam OpenID (HttpOnly).",
   cookieSessionDuration:
-    "До 30 дней (скользящий) или до выхода - переживает перезапуск PHP/dev",
+    "До выхода или истечения срока сеанса (по умолчанию 30 дней)",
   cookieConsentPurpose: "Сохраняет ваш выбор cookies (localStorage).",
   cookieConsentDuration: "Пока не очистите данные сайта",
   cookieConsentCookiePurpose:
@@ -569,7 +569,7 @@ const uk = {
   cookieSettings: "Налаштування cookies",
   cookieSessionPurpose: "Зберігає вхід через Steam OpenID (HttpOnly).",
   cookieSessionDuration:
-    "До 30 днів (ковзний) або до виходу - переживає перезапуск PHP/dev",
+    "До виходу або завершення сеансу (за замовчуванням 30 днів)",
   cookieConsentPurpose: "Зберігає ваш вибір cookies (localStorage).",
   cookieConsentDuration: "Поки не очистите дані сайту",
   cookieConsentCookiePurpose:

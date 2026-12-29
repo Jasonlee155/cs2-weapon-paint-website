@@ -105,7 +105,7 @@ async function fetchOne(url) {
       if (buf.length < 100) throw new Error(`too small (${buf.length}B)`)
       return buf
     } catch (err) {
-      if (attempt >= delays.length) throw err
+      if (err.code === 'UPSTREAM_MISSING' || attempt >= delays.length) throw err
       await new Promise((r) => setTimeout(r, delays[attempt]))
     }
   }
@@ -144,7 +144,8 @@ function collectTasks() {
       if (img.startsWith('/img/') && remoteFallback) {
         used.add(img)
         const abs = path.join(imgRoot, img.replace('/img/', ''))
-        if (!fs.existsSync(abs)) {
+        if (checkOnly || force || !fs.existsSync(abs) || fs.statSync(abs).size === 0) {
+          seenUrls.add(remoteFallback)
           tasks.push({
             category: cat.dir,
             file: cat.file,
@@ -259,14 +260,7 @@ async function mirrorAndRewrite(task) {
   const { entry, remote, local } = task
   const absOut = path.join(imgRoot, local.replace('/img/', ''))
   const exists = fs.existsSync(absOut) && fs.statSync(absOut).size > 0
-  if (checkOnly) {
-    // Entries still pointing at a remote URL were intentionally not mirrored
-    // (e.g. upstream 404) - skip them instead of reporting missing files.
-    if (/^https?:\/\//i.test(entry.image)) return 'remote-kept'
-    const abs = path.join(imgRoot, entry.image.replace('/img/', ''))
-    const ok = fs.existsSync(abs) && fs.statSync(abs).size > 0
-    return ok ? 'ok' : 'missing'
-  }
+  if (checkOnly) return exists && entry.image === local ? 'ok' : 'missing'
   if (!exists || force) {
     let buf
     let sourceUrl = remote
@@ -308,7 +302,7 @@ async function main() {
     `任务 ${scoped.length}${checkOnly ? ' [CHECK]' : ''}${force ? ' [FORCE]' : ''} 并发=${concurrency}`,
   )
 
-  const counts = { downloaded: 0, 'ok-exists': 0, ok: 0, 'remote-kept': 0, missing: 0, failed: 0 }
+  const counts = { downloaded: 0, 'ok-exists': 0, ok: 0, missing: 0, failed: 0 }
   const failures = []
   const touchedFiles = new Set()
 
