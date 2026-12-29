@@ -1,4 +1,5 @@
 import { CATEGORY_ORDER, resolveWeaponDefindex } from './weaponDisplay'
+import { itemName } from './itemDisplay'
 
 export function toWeaponKnifeId(name) {
   const raw = String(name || '').trim()
@@ -64,9 +65,9 @@ export function formatSkinPaintLabel(paintName) {
   return label
 }
 
-export function resolveCardSkinName(weapon) {
-  const label = formatSkinPaintLabel(weapon.paintLabel)
-  return label || (weapon.category === 'Other' ? weapon.paintLabel : null)
+export function resolveCardSkinName(weapon, locale, item = weapon.item) {
+  const name = itemName(item, locale)
+  return weapon.category === 'Other' ? name : formatSkinPaintLabel(name)
 }
 
 function catalogRowById(list, id) {
@@ -134,7 +135,7 @@ export function buildTeamWeapons({
       wear: base.wear ?? 0,
       seed: base.seed ?? 0,
       image: skin?.image || `/others/${teamId === 2 ? 'tt' : 'ct'}_gloves.png`,
-      name: skin?.name || skin?.paint_name || null,
+      item: skin,
     }
   }
 
@@ -162,7 +163,7 @@ export function buildTeamWeapons({
         paint: glovesT?.paint || 0,
         wear: glovesT?.wear || 0,
         seed: glovesT?.seed || 0,
-        paintLabel: glovesT?.name || null,
+        item: glovesT?.item,
       }
     }
     if (w.name === 'ct_gloves') {
@@ -175,7 +176,7 @@ export function buildTeamWeapons({
         paint: glovesCT?.paint || 0,
         wear: glovesCT?.wear || 0,
         seed: glovesCT?.seed || 0,
-        paintLabel: glovesCT?.name || null,
+        item: glovesCT?.item,
       }
     }
     if (w.name === 'ct_music' || w.name === 'tt_music') {
@@ -185,7 +186,7 @@ export function buildTeamWeapons({
         team: w.name === 'ct_music' ? 3 : 2,
         musicId: musicId != null ? Number(musicId) : null,
         image: musicRow?.image || w.image,
-        paintLabel: musicRow?.name || null,
+        item: musicRow,
       }
     }
     if (w.name === 'ct_pin' || w.name === 'tt_pin') {
@@ -195,7 +196,7 @@ export function buildTeamWeapons({
         team: w.name === 'ct_pin' ? 3 : 2,
         pinId: pinId != null ? Number(pinId) : null,
         image: pinRow?.image || w.image,
-        paintLabel: pinRow?.name || null,
+        item: pinRow,
       }
     }
     if (w.name === 'ct_agent' || w.name === 'tt_agent') {
@@ -207,7 +208,7 @@ export function buildTeamWeapons({
         image:
           agentRow?.image ||
           (w.name === 'ct_agent' ? '/agents/ct_sas.png' : '/agents/tt_phoenix.png'),
-        paintLabel: agentRow?.agent_name || agentRow?.name || (!agentModel || agentModel === 'null' ? 'Agent | Default' : null),
+        item: agentRow,
       }
     }
     const def = resolveWeaponDefindex(w)
@@ -218,7 +219,7 @@ export function buildTeamWeapons({
       ...w,
       dbSkin,
       image: paint?.image || w.image,
-      paintLabel: Number(dbSkin.weapon_paint_id) > 0 ? paint?.paint_name : null,
+      item: paint,
     }
   })
 }
@@ -246,7 +247,6 @@ export function buildTeamLoadout(options) {
   return selectLoadoutWeapons(weapons, options.knifeEquipped, options.team).map((weapon) => ({
     weapon,
     dbSkin: weapon.dbSkin,
-    skinName: resolveCardSkinName(weapon),
     defindex: resolveWeaponDefindex(weapon),
   }))
 }

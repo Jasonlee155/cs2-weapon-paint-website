@@ -3,7 +3,8 @@ import { postApi, invalidateApiCache } from '../lib/postApi'
 import { askConfirm, getConfirmState } from '../lib/dialogs'
 import { fetchCatalog } from '../lib/dataCache'
 import { useCatalog } from './useCatalog'
-import { buildTeamLoadout, skinIsCustomized } from '../lib/loadoutBuild'
+import { buildTeamLoadout, resolveCardSkinName, skinIsCustomized } from '../lib/loadoutBuild'
+import { itemProps } from '../lib/itemDisplay'
 import { getWeaponLabel } from '../lib/weaponDisplay'
 import { useI18n } from '../i18n/I18nProvider'
 import '../styles/FullLoadoutModal.css'
@@ -15,8 +16,8 @@ function TeamSection({
   busy,
   onResetTeam,
   onResetSkin,
-  t,
 }) {
+  const { t, locale } = useI18n()
   return (
     <section
       className={
@@ -52,7 +53,8 @@ function TeamSection({
         <p className="full-loadout__empty">{t.fullLoadoutTeamEmpty}</p>
       ) : (
         <ul className="full-loadout__grid">
-          {items.map(({ weapon, skinName, defindex, dbSkin }) => {
+          {items.map(({ weapon, defindex, dbSkin }) => {
+            const skinName = resolveCardSkinName(weapon, locale)
             const canResetSkin =
               defindex != null &&
               weapon.type !== 'gloves' &&
@@ -62,17 +64,17 @@ function TeamSection({
               (weapon.category !== 'Knife' || skinIsCustomized(dbSkin))
 
             return (
-            <li key={`${teamKey}-${weapon.name}-${defindex ?? 'x'}`} className="full-loadout__card">
+            <li key={`${teamKey}-${weapon.name}-${defindex ?? 'x'}`} className="full-loadout__card" {...itemProps(weapon.item, locale)}>
               <img
                 src={weapon.image}
-                alt={getWeaponLabel(weapon.name)}
+                alt={getWeaponLabel(weapon.name, locale)}
                 className="full-loadout__img"
                 draggable={false}
                 loading="lazy"
               />
               <div className="full-loadout__meta">
                 <strong>
-                  {getWeaponLabel(weapon.name)}
+                  {getWeaponLabel(weapon.name, locale)}
                   {(weapon.type === 'music' || weapon.type === 'pin') && (
                     <span className="wp-beta-badge wp-beta-badge--inline">{t.betaBadge}</span>
                   )}
@@ -293,7 +295,6 @@ export default function FullLoadoutModal({ open, onClose, onChanged }) {
               busy={busy}
               onResetTeam={handleResetTeam}
               onResetSkin={handleResetSkin}
-              t={t}
             />
             <TeamSection
               teamKey="CT"
@@ -302,7 +303,6 @@ export default function FullLoadoutModal({ open, onClose, onChanged }) {
               busy={busy}
               onResetTeam={handleResetTeam}
               onResetSkin={handleResetSkin}
-              t={t}
             />
           </div>
         )}

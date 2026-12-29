@@ -1,3 +1,11 @@
+import labels from './itemLabels.json' with { type: 'json' }
+
+const WEAPON_LABELS_ZH = {
+  ...labels.weapons, knife: '默认匕首',
+  ct_agent: 'CT 探员', tt_agent: 'T 探员', ct_gloves: 'CT 手套', tt_gloves: 'T 手套',
+  ct_music: 'CT 音乐盒', tt_music: 'T 音乐盒', ct_pin: 'CT 徽章', tt_pin: 'T 徽章',
+}
+
 /** Human-readable weapon labels, keyed by the plugin's internal names. */
 
 const WEAPON_LABELS = {
@@ -98,8 +106,9 @@ export function normalizeWeaponKey(name = '') {
     .trim()
 }
 
-export function getWeaponLabel(name) {
+export function getWeaponLabel(name, locale) {
   const key = normalizeWeaponKey(name)
+  if (locale === 'zh' && WEAPON_LABELS_ZH[key]) return WEAPON_LABELS_ZH[key]
   if (WEAPON_LABELS[key]) return WEAPON_LABELS[key]
   return key
     .replace(/_/g, ' ')

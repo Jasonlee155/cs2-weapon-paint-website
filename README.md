@@ -196,6 +196,7 @@ Helper scripts (from repo root):
 - `pnpm plugin:update` - fetch/sync plugin data
 - `pnpm images:mirror` - restore missing images under `frontend/public/img/` and convert to WebP; repeat after `plugin:update`. Use `--force` to refresh changed images sharing the same ID.
 - `pnpm images:check` - require referenced catalog images to exist locally.
+- `pnpm catalog:labels` - refresh Simplified Chinese names and rarity colors from the pinned [CSGO-API](https://github.com/ByMykel/CSGO-API) snapshot after catalog changes. Commit `frontend/catalog-zh.json` and `frontend/src/lib/itemLabels.json` with the update. To use a local snapshot, set `CSGO_API_ZH_DIR` to its `public/api/zh-CN` directory. Normal builds and players do not need upstream access for names or grades.
 - `pnpm textures:manifest` - update the 3D availability manifest.
 
 Mirrored images are git-ignored. Commit the normalized `/img/...` catalog paths after updating plugin data. Production JSON omits `image_remote`; keep the source catalogs for rebuilding. Steam authentication and user avatars still use external services.

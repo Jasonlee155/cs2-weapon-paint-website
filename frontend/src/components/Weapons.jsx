@@ -4,6 +4,7 @@ import { useCatalog } from './useCatalog';
 import { postApi, invalidateApiCache } from '../lib/postApi'
 import { askConfirm } from '../lib/dialogs';
 import { useI18n } from '../i18n/I18nProvider';
+import { itemProps, matchesItem, rarityLabel } from '../lib/itemDisplay';
 import {
   fetchCatalog,
   preloadImagesIdle,
@@ -80,7 +81,7 @@ function getWeaponSkinExtras(dbSkin, stickerById, keychainById) {
       return {
         slot: i,
         id,
-        name: cat?.name || `#${id}`,
+        item: cat,
         image: cat?.image || '',
       };
     })
@@ -92,7 +93,7 @@ function getWeaponSkinExtras(dbSkin, stickerById, keychainById) {
     kcId != null
       ? {
           id: kcId,
-          name: kcCat?.name || `#${kcId}`,
+          item: kcCat,
           image: kcCat?.image || '',
         }
       : null;
@@ -128,7 +129,7 @@ function getWeaponSkinExtras(dbSkin, stickerById, keychainById) {
 }
 
 export default function Weapons({ team, category: selectedCategory, onCategoryChange }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [weaponsBase, setWeaponsBase] = useState([]);
   const [catalogError, setCatalogError] = useState(null);
   const [query, setQuery] = useState('');
@@ -201,11 +202,12 @@ export default function Weapons({ team, category: selectedCategory, onCategoryCh
     return () => { cancelled = true; };
   }, [team, reloadTick]);
 
-  const skinMap = useCatalog('/data/skins_en.json', dbSkins.length > 0 || Boolean(search));
-  const agentsJson = useCatalog('/data/agents_en.json', Boolean(equipment?.agentModel && equipment.agentModel !== 'null'));
-  const glovesJson = useCatalog('/data/gloves_en.json', Boolean(equipment?.glovesData?.gloves_models?.length));
-  const musicJson = useCatalog('/data/music_en.json', Number(equipment?.musicId) > 0);
-  const pinsJson = useCatalog('/data/collectibles_en.json', Number(equipment?.pinId) > 0);
+  const skinMap = useCatalog('/data/skins_en.json', dbSkins.length > 0 || (Boolean(search) && selectedCategory !== 'Other'));
+  const searchOther = Boolean(search) && (selectedCategory === 'All' || selectedCategory === 'Other');
+  const agentsJson = useCatalog('/data/agents_en.json', searchOther || Boolean(equipment?.agentModel && equipment.agentModel !== 'null'));
+  const glovesJson = useCatalog('/data/gloves_en.json', searchOther || Boolean(equipment?.glovesData?.gloves_models?.length));
+  const musicJson = useCatalog('/data/music_en.json', searchOther || Number(equipment?.musicId) > 0);
+  const pinsJson = useCatalog('/data/collectibles_en.json', searchOther || Number(equipment?.pinId) > 0);
   const weapons = useMemo(() => buildTeamWeapons({
     weaponsBase,
     team,
@@ -235,22 +237,26 @@ export default function Weapons({ team, category: selectedCategory, onCategoryCh
     const matches = new Map();
     if (!search) return { categories, filteredByCategory: items, matches };
     const terms = search.split(/\s+/);
-    const includes = text => terms.every(term => text.includes(term));
     // Only preview a matching finish, never replace the player's actual equipment.
     const byWeapon = new Map();
     for (const skin of skinMap) {
       const id = Number(skin.weapon_defindex);
-      if (byWeapon.has(id) || !skin.paint) continue;
-      if (includes(`${skin.paint_name} ${skin.weapon_name} ${skin.paint}`.toLowerCase())) byWeapon.set(id, skin);
+      if (byWeapon.has(id) || !Number(skin.paint)) continue;
+      if (matchesItem(skin, terms)) byWeapon.set(id, skin);
     }
+    const addons = { agent: agentsJson, gloves: glovesJson, music: musicJson, pin: pinsJson };
     const filteredByCategory = items.filter(w => {
-      if (includes(`${getWeaponLabel(w.name)} ${w.name} ${w.paintLabel || ''}`.toLowerCase())) return true;
-      const match = w.category !== 'Other' && byWeapon.get(resolveWeaponDefindex(w));
+      const labels = `${getWeaponLabel(w.name)} ${getWeaponLabel(w.name, 'zh')} ${w.name}`.toLowerCase();
+      if (terms.every(term => labels.includes(term)) || (w.item && matchesItem(w.item, terms))) return true;
+      if (selectedCategory === 'Loadout') return false;
+      const match = w.category === 'Other'
+        ? addons[w.type]?.find(row => row.image && (w.type !== 'agent' || Number(row.team) === w.team) && matchesItem(row, terms))
+        : byWeapon.get(resolveWeaponDefindex(w));
       if (match) matches.set(w, match);
       return Boolean(match);
     });
     return { categories, filteredByCategory, matches };
-  }, [weapons, loadoutWeapons, selectedCategory, search, skinMap]);
+  }, [weapons, loadoutWeapons, selectedCategory, search, skinMap, agentsJson, glovesJson, musicJson, pinsJson]);
 
   useEffect(() => {
     if (!filteredByCategory.length || selectedWeapon) return;
@@ -302,10 +308,6 @@ const handleWeaponClick = (card) => {
   gridPosition.current = window.scrollY;
   const weapon = matches.has(card) ? { ...card, catalogQuery: search } : card;
   const weaponSkin = weapon.dbSkin;
-  if (weapon.type === 'agent') {
-    setSelectedWeapon({ ...weapon, agent_name: weapon.paintLabel });
-    return;
-  }
   // No DB row yet = first paint for this weapon/team (normal for knives)
   if (!weaponSkin) {
     setSelectedWeapon(weapon);
@@ -389,7 +391,7 @@ const handleWeaponClick = (card) => {
       invalidateApiCache('skins.php');
       refreshWeapons();
       setSelectedWeapon(null);
-      setNotice({ message: `${getWeaponLabel(selectedWeapon.name)} · ${t.saved}` });
+      setNotice({ message: `${getWeaponLabel(selectedWeapon.name, locale)} · ${t.saved}` });
     } catch (err) {
       setNotice({ error: true, message: err.message });
     } finally {
@@ -504,11 +506,13 @@ const handleWeaponClick = (card) => {
             const onCurrent = equipped.has(weapon);
             const match = matches.get(weapon);
             const extras = extrasByWeapon.get(weapon);
-            const skinName = match ? match.paint_name.split('|').pop().trim() : resolveCardSkinName(weapon);
+            const item = match || weapon.item;
+            const skinName = resolveCardSkinName(weapon, locale, item);
 
             return (
               <div
                 key={weapon.name}
+                {...itemProps(item, locale)}
                 className={`weapon-card-shell${onCurrent && !match ? ' is-equipped' : ''}${match ? ' is-match' : ''}`}
               >
                 <button
@@ -518,7 +522,7 @@ const handleWeaponClick = (card) => {
                   onClick={() => handleWeaponClick(weapon)}
                 >
                   <span className="weapon-card__head">
-                    <span>{weapon.category === 'Other' ? t.catOtherShort : categoryLabel(weapon.category)}</span>
+                    <span>{rarityLabel(item, locale) || (weapon.category === 'Other' ? t.catOtherShort : categoryLabel(weapon.category))}</span>
                     {match ? <b>{t.skinListLabel}</b> : onCurrent && <b><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m2 8 4 4 8-8"/></svg>{t.equipped}</b>}
                   </span>
                   <img src={match?.image || weapon.image} alt="" className="weapon-img" draggable={false} loading="lazy" decoding="async" />
@@ -548,7 +552,7 @@ const handleWeaponClick = (card) => {
                                 className="weapon-card__addon-img"
                                 src={st.image}
                                 alt=""
-                                title={st.name}
+                                {...itemProps(st.item, locale)}
                                 loading="lazy"
                                 draggable={false}
                               />
@@ -556,7 +560,7 @@ const handleWeaponClick = (card) => {
                               <span
                                 key={`st-${st.slot}-${st.id}`}
                                 className="weapon-card__addon-fallback"
-                                title={st.name}
+                                {...itemProps(st.item, locale)}
                               >
                                 S
                               </span>
@@ -570,14 +574,14 @@ const handleWeaponClick = (card) => {
                             className="weapon-card__addon-img weapon-card__addon-img--kc"
                             src={extras.keychain.image}
                             alt=""
-                            title={extras.keychain.name}
+                            {...itemProps(extras.keychain.item, locale)}
                             loading="lazy"
                             draggable={false}
                           />
                         ) : (
                           <span
                             className="weapon-card__addon-fallback"
-                            title={extras.keychain.name}
+                            {...itemProps(extras.keychain.item, locale)}
                           >
                             KC
                           </span>
@@ -600,7 +604,7 @@ const handleWeaponClick = (card) => {
                   </span>}
                   <span className="weapon-card__meta">
                     <strong className="weapon-name">
-                      <span className="weapon-name__text">{getWeaponLabel(weapon.name)}</span>
+                      <span className="weapon-name__text">{getWeaponLabel(weapon.name, locale)}</span>
                       {(weapon.name.includes('music') || weapon.name.includes('pin')) && (
                         <span className="wp-beta-badge wp-beta-badge--inline" title={t.betaFeatureHint}>
                           {t.betaBadge}

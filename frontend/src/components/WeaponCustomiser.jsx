@@ -6,6 +6,7 @@ import StickerPlacementPanel from './StickerPlacementPanel'
 import { useCatalog } from './useCatalog'
 import { useI18n } from '../i18n/I18nProvider'
 import { getWeaponLabel, resolveWeaponDefindex } from '../lib/weaponDisplay'
+import { itemName, itemProps, matchesItem, rarityLabel } from '../lib/itemDisplay'
 import { loadWp3dManifest, skinHas3dPreview } from '../lib/wp3dAvailability'
 import {
   emptyStickerSlots,
@@ -28,7 +29,7 @@ function savedStickerSlots(saved) {
 }
 
 export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const [skins, setSkins] = useState([])
   const [selectedSkin, setSelectedSkin] = useState(null)
   const [wear, setWear] = useState(0)
@@ -121,7 +122,7 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
       .then((data) => {
         if (cancelled) return
         const matchingSkins = (data || [])
-          .filter((skin) => skin.weapon_name.endsWith(weapon.name))
+          .filter((skin) => skin.weapon_name === `weapon_${weapon.name}`)
           .map((skin, index) => ({
             ...skin,
             key: `skin_${skin.paint}_${index}`,
@@ -167,16 +168,6 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
     }))
   }, [stickers])
 
-  useEffect(() => {
-    if (!isCustom) return
-    if (weapon.image) {
-      setSelectedSkin({
-        paint_name: weapon.name,
-        image: weapon.image,
-        model: weapon.model ? weapon.model : 'Default Model',
-      })
-    }
-  }, [weapon, isCustom])
 
   useEffect(() => {
     if (!isCustom || !isAgent) return undefined
@@ -198,11 +189,7 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
             paint_name: skin.agent_name || 'Default Agent',
           }))
 
-        setSelectedSkin({
-          paint_name: weapon.agent_name || 'Default Agent',
-          image: weapon.image,
-          model: weapon.model ? weapon.model : 'Default Model',
-        })
+        setSelectedSkin(agentSkins.find(skin => skin.model === weapon.model) || null)
         setSkins(agentSkins)
       })
       .catch((err) => {
@@ -496,6 +483,10 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
     return Number(selectedSkin?.paint) === Number(skin.paint)
   }
 
+  const weaponLabel = getWeaponLabel(weapon.name, locale)
+  const selectedLabel = itemName(selectedSkin, locale) || weaponLabel
+  const grade = rarityLabel(selectedSkin, locale)
+  const keychain = keychains.find(k => String(k.id) === String(keychainId))
   const selectedHas3d =
     show3dToggle &&
     Boolean(selectedSkin) &&
@@ -508,7 +499,7 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
     legacyModel: Boolean(selectedSkin.legacy_model),
     isGloves,
     isKnife,
-    skinLabel: selectedSkin.paint_name,
+    skinLabel: selectedLabel,
     stickers: isKnife || isGloves ? null : selectedStickers,
     wear,
     seed,
@@ -518,10 +509,7 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
     const q = deferredSkinSearch.toLowerCase().trim()
     if (!q) return skins
     const words = q.split(/\s+/).filter(Boolean)
-    return skins.filter((skin) => {
-      const hay = `${skin.paint_name || ''} ${skin.paint ?? ''} ${skin.weapon_name || ''}`.toLowerCase()
-      return words.every((w) => hay.includes(w))
-    })
+    return skins.filter(skin => matchesItem(skin, words))
   }, [skins, deferredSkinSearch])
 
   useEffect(() => {
@@ -534,7 +522,7 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
     <div className="weapon-customizer-container">
       <div className="weapon-customizer-header">
         <div className="weapon-customizer-header__inner">
-          <span>{getWeaponLabel(weapon.name)}</span>
+          <span>{weaponLabel}</span>
           <button type="button" onClick={onClose}>
             {t.changeWeapon}
           </button>
@@ -556,6 +544,8 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
                   updateStickerSlot(slot, {
                     id: sticker.id,
                     name: sticker.name,
+                    zh: sticker.zh,
+                    rarity: sticker.rarity,
                     image: sticker.image,
                     schema: 0,
                     x: 0,
@@ -636,14 +626,14 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
               ) : selectedSkin ? (
                 <img
                   src={selectedSkin.image}
-                  alt={selectedSkin.paint_name}
+                  alt={selectedLabel}
                   className="wc-hero__image"
                   draggable={false}
                 />
               ) : weapon.image ? (
                 <img
                   src={weapon.image}
-                  alt={getWeaponLabel(weapon.name)}
+                  alt={weaponLabel}
                   className="wc-hero__image wc-hero__image--default"
                   draggable={false}
                 />
@@ -663,9 +653,10 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
             )}
           </div>
 
-          <div className="wc-hero__meta">
+          <div className="wc-hero__meta" {...itemProps(selectedSkin, locale)}>
             <h2 className="wc-hero__title">
-              {selectedSkin?.paint_name || getWeaponLabel(weapon.name)}
+              {selectedLabel}
+              {grade && <span className="item-grade">{grade}</span>}
               {(isMusic || isPin) && (
                 <span className="wp-beta-badge wp-beta-badge--inline" title={t.betaFeatureHint}>
                   {t.betaBadge}
@@ -815,11 +806,12 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
                   </button>
                   <button type="button" onClick={() => setShowKeychainPopup(true)}>
                     {t.keychain}
-                    {keychainId ? (
+                    {keychain ? (
                       <img
                         className="wc-opt-thumb"
-                        src={keychains.find((k) => String(k.id) === String(keychainId))?.image}
-                        alt=""
+                        src={keychain.image}
+                        alt={itemName(keychain, locale)}
+                        {...itemProps(keychain, locale)}
                         draggable={false}
                       />
                     ) : null}
@@ -838,7 +830,8 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
                       key={i}
                       type="button"
                       className="wc-sticker-chip"
-                      title={sticker.name}
+                      {...itemProps(sticker, locale)}
+                      aria-label={itemName(sticker, locale)}
                       onClick={() => setShowStickerPopup(true)}
                     >
                       {i === 4 && (
@@ -886,12 +879,10 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
                 <button
                   key={skin.key}
                   type="button"
-                  className={
-                    isSkinSelected(skin) ? 'skin-button selected' : 'skin-button'
-                  }
-                    onClick={() => setSelectedSkin(skin)}
-                    aria-pressed={isSkinSelected(skin)}
-                    title={skin.paint_name}
+                  className={isSkinSelected(skin) ? 'skin-button selected' : 'skin-button'}
+                  onClick={() => setSelectedSkin(skin)}
+                  aria-pressed={isSkinSelected(skin)}
+                  {...itemProps(skin, locale)}
                 >
                   {has3d && (
                     <span className="skin-badge-3d" title={t.preview3dAvailable}>
@@ -905,7 +896,7 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
                     draggable={false}
                     loading="lazy"
                   />
-                  <span className="skin-button__name">{skin.paint_name}</span>
+                  <span className="skin-button__name">{itemName(skin, locale)}</span>
                 </button>
               )
             })

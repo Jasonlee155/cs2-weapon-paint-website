@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { renderCatalog } from './catalog.mjs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
@@ -20,7 +21,23 @@ function qrQueryRoute() {
 }
 
 export default defineConfig({
-  plugins: [qrQueryRoute(), react()],
+  plugins: [qrQueryRoute(), react(), {
+    name: 'localized-catalogs',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        const type = req.url?.match(/^\/data\/([a-z_]+)_en\.json(?:\?|$)/)?.[1]
+        if (!type) return next()
+        try {
+          const file = path.join(__dirname, 'public/data', `${type}_en.json`)
+          const json = await renderCatalog(file, type)
+          res.setHeader('Content-Type', 'application/json; charset=utf-8')
+          res.end(json)
+        } catch (error) {
+          next(error)
+        }
+      })
+    },
+  }],
   server: {
     host: true,
     port: 5173,

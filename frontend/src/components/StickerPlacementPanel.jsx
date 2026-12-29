@@ -1,5 +1,6 @@
 import { STICKER_SLOT_COUNT } from '../lib/stickerFormat'
 import { useI18n } from '../i18n/I18nProvider'
+import { itemName, itemProps } from '../lib/itemDisplay'
 import './../styles/StickerPlacement.css'
 
 function FieldRow({ label, children }) {
@@ -22,7 +23,7 @@ export default function StickerPlacementPanel({
   visible,
   embedded = false,
 }) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   if (!visible) return null
 
   const slot = stickers?.[activeSlot]
@@ -156,6 +157,7 @@ export default function StickerPlacementPanel({
             type="button"
             role="tab"
             aria-selected={activeSlot === i}
+            {...itemProps(stickers?.[i], locale)}
             className={
               activeSlot === i
                 ? 'sticker-placement__slot is-active'
@@ -167,7 +169,7 @@ export default function StickerPlacementPanel({
               <span className="wp-beta-badge wp-beta-badge--slot">{t.betaBadge}</span>
             )}
             {stickers?.[i]?.image ? (
-              <img src={stickers[i].image} alt="" draggable={false} />
+              <img src={stickers[i].image} alt={itemName(stickers[i], locale)} draggable={false} />
             ) : (
               <span className="sticker-placement__slot-num">{i + 1}</span>
             )}

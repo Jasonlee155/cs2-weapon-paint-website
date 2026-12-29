@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useI18n } from '../i18n/I18nProvider'
 import StickerPlacementPanel from './StickerPlacementPanel'
+import { itemName, itemProps, matchesItem } from '../lib/itemDisplay'
 import '../styles/AddonModal.css'
 
 export default function StickerPopup({
@@ -12,7 +13,7 @@ export default function StickerPopup({
   onResetSlot,
   onClose,
 }) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const titleId = useId()
   const [selectedSlot, setSelectedSlot] = useState(0)
   const [searchTerm, setSearchTerm] = useState('')
@@ -20,11 +21,7 @@ export default function StickerPopup({
   const normalizedQuery = searchTerm.toLowerCase().trim()
   const searchWords = normalizedQuery ? normalizedQuery.split(/\s+/) : []
 
-  const filteredStickers = stickers.filter((sticker) => {
-    if (!searchWords.length) return true
-    const name = sticker.name.toLowerCase()
-    return searchWords.every((word) => name.includes(word))
-  })
+  const filteredStickers = searchWords.length ? stickers.filter(sticker => matchesItem(sticker, searchWords)) : stickers
 
   const maxLimit = 600
   const displayedStickers = filteredStickers.slice(0, maxLimit)
@@ -74,6 +71,7 @@ export default function StickerPopup({
                 tabIndex={0}
                 aria-selected={selectedSlot === i}
                 className={selectedSlot === i ? 'sticker-slot is-active' : 'sticker-slot'}
+                {...itemProps(sticker, locale)}
                 onClick={() => setSelectedSlot(i)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
@@ -89,7 +87,7 @@ export default function StickerPopup({
                 )}
                 {sticker?.image ? (
                   <>
-                    <img src={sticker.image} alt={sticker.name || ''} draggable={false} />
+                    <img src={sticker.image} alt={itemName(sticker, locale)} draggable={false} />
                     <button
                       type="button"
                       className="sticker-slot__remove"
@@ -142,10 +140,11 @@ export default function StickerPopup({
                 key={st.id}
                 type="button"
                 className="addon-card"
+                {...itemProps(st, locale)}
                 onClick={() => onSelect(selectedSlot, st)}
               >
                 <img src={st.image} alt="" loading="lazy" draggable={false} />
-                <span>{st.name}</span>
+                <span>{itemName(st, locale)}</span>
               </button>
             ))}
           </div>

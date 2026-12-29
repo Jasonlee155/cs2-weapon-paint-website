@@ -1,0 +1,203 @@
+{
+  "weapons": {
+    "ak47": "AK-47",
+    "aug": "AUG",
+    "awp": "AWP",
+    "bayonet": "刺刀",
+    "bizon": "PP-野牛",
+    "cz75a": "CZ75自动型",
+    "deagle": "沙漠之鹰",
+    "elite": "双持贝瑞塔",
+    "famas": "法玛斯",
+    "fiveseven": "FN57",
+    "g3sg1": "G3SG1",
+    "galilar": "加利尔AR",
+    "glock": "格洛克18型",
+    "hkp2000": "P2000",
+    "knife_butterfly": "蝴蝶刀",
+    "knife_canis": "求生匕首",
+    "knife_cord": "系绳匕首",
+    "knife_css": "海豹短刀",
+    "knife_falchion": "弯刀",
+    "knife_flip": "折叠刀",
+    "knife_gut": "穿肠刀",
+    "knife_gypsy_jackknife": "折刀",
+    "knife_karambit": "爪子刀",
+    "knife_kukri": "廓尔喀刀",
+    "knife_m9_bayonet": "M9 刺刀",
+    "knife_outdoor": "流浪者匕首",
+    "knife_push": "暗影双匕",
+    "knife_skeleton": "骷髅匕首",
+    "knife_stiletto": "短剑",
+    "knife_survival_bowie": "鲍伊猎刀",
+    "knife_tactical": "猎杀者匕首",
+    "knife_ursus": "熊刀",
+    "knife_widowmaker": "锯齿爪刀",
+    "m249": "M249",
+    "m4a1": "M4A4",
+    "m4a1_silencer": "M4A1消音版",
+    "mac10": "MAC-10",
+    "mag7": "MAG-7",
+    "mp5sd": "MP5-SD",
+    "mp7": "MP7",
+    "mp9": "MP9",
+    "negev": "内格夫",
+    "nova": "新星",
+    "p250": "P250",
+    "p90": "P90",
+    "revolver": "R8左轮手枪",
+    "sawedoff": "截短霰弹枪",
+    "scar20": "SCAR-20",
+    "sg556": "SG 553",
+    "ssg08": "SSG 08",
+    "taser": "宙斯x27电击枪",
+    "tec9": "Tec-9",
+    "ump45": "UMP-45",
+    "usp_silencer": "USP消音版",
+    "xm1014": "XM1014"
+  },
+  "rarities": {
+    "default_weapon": {
+      "zh": "基础",
+      "color": "#ded6cc"
+    },
+    "ancient_weapon": {
+      "zh": "隐秘级",
+      "color": "#eb4b4b"
+    },
+    "legendary_weapon": {
+      "zh": "保密级",
+      "color": "#d32ce6"
+    },
+    "rare_weapon": {
+      "zh": "军规级",
+      "color": "#4b69ff"
+    },
+    "mythical_weapon": {
+      "zh": "受限级",
+      "color": "#8847ff"
+    },
+    "uncommon_weapon": {
+      "zh": "工业级",
+      "color": "#5e98d9"
+    },
+    "common_weapon": {
+      "zh": "消费级",
+      "color": "#b0c3d9"
+    },
+    "contraband_weapon": {
+      "zh": "违禁",
+      "color": "#e4ae39"
+    },
+    "ancient": {
+      "zh": "非凡",
+      "color": "#eb4b4b"
+    },
+    "legendary_character": {
+      "zh": "非凡",
+      "color": "#d32ce6"
+    },
+    "mythical_character": {
+      "zh": "卓越",
+      "color": "#8847ff"
+    },
+    "ancient_character": {
+      "zh": "大师",
+      "color": "#eb4b4b"
+    },
+    "rare_character": {
+      "zh": "高级",
+      "color": "#4b69ff"
+    },
+    "rare": {
+      "zh": "高级",
+      "color": "#4b69ff"
+    },
+    "mythical": {
+      "zh": "卓越",
+      "color": "#8847ff"
+    },
+    "legendary": {
+      "zh": "奇异",
+      "color": "#d32ce6"
+    },
+    "common": {
+      "zh": "普通级",
+      "color": "#b0c3d9"
+    },
+    "default": {
+      "zh": "默认",
+      "color": "#ded6cc"
+    },
+    "contraband": {
+      "zh": "违禁",
+      "color": "#e4ae39"
+    }
+  },
+  "featured": [
+    {
+      "weapon": "weapon_ak47",
+      "paint": "1171",
+      "paint_name": "AK-47 | Inheritance",
+      "image": "/img/skins/weapon_ak47-1171.webp",
+      "zh": "AK-47 | 传承",
+      "rarity": "ancient_weapon"
+    },
+    {
+      "weapon": "weapon_awp",
+      "paint": "279",
+      "paint_name": "AWP | Asiimov",
+      "image": "/img/skins/weapon_awp-279.webp",
+      "zh": "AWP | 二西莫夫",
+      "rarity": "ancient_weapon"
+    },
+    {
+      "weapon": "weapon_m4a1_silencer",
+      "paint": "984",
+      "paint_name": "M4A1-S | Printstream",
+      "image": "/img/skins/weapon_m4a1_silencer-984.webp",
+      "zh": "M4A1消音版 | 印花集",
+      "rarity": "ancient_weapon"
+    },
+    {
+      "weapon": "weapon_knife_karambit",
+      "paint": "417",
+      "paint_name": "★ Karambit | Doppler",
+      "image": "/img/skins/weapon_knife_karambit-417.webp",
+      "zh": "爪子刀（★） | 多普勒",
+      "rarity": "ancient_weapon"
+    },
+    {
+      "weapon": "weapon_deagle",
+      "paint": "962",
+      "paint_name": "Desert Eagle | Printstream",
+      "image": "/img/skins/weapon_deagle-962.webp",
+      "zh": "沙漠之鹰 | 印花集",
+      "rarity": "ancient_weapon"
+    },
+    {
+      "weapon": "weapon_ak47",
+      "paint": "801",
+      "paint_name": "AK-47 | Asiimov",
+      "image": "/img/skins/weapon_ak47-801.webp",
+      "zh": "AK-47 | 二西莫夫",
+      "rarity": "ancient_weapon"
+    },
+    {
+      "weapon": "weapon_usp_silencer",
+      "paint": "504",
+      "paint_name": "USP-S | Kill Confirmed",
+      "image": "/img/skins/weapon_usp_silencer-504.webp",
+      "zh": "USP消音版 | 枪响人亡",
+      "rarity": "ancient_weapon"
+    },
+    {
+      "weapon": "weapon_glock",
+      "paint": "38",
+      "paint_name": "Glock-18 | Fade",
+      "image": "/img/skins/weapon_glock-38.webp",
+      "zh": "格洛克18型 | 渐变之色",
+      "rarity": "mythical_weapon"
+    }
+  ]
+}

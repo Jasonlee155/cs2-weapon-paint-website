@@ -4,6 +4,7 @@ import { postApi, invalidateApiCache } from '../lib/postApi'
 import { askConfirm, showToast } from '../lib/dialogs'
 import { useCatalog } from './useCatalog'
 import { useI18n } from '../i18n/I18nProvider'
+import { itemName, itemProps } from '../lib/itemDisplay'
 import '../styles/Loadouts.css'
 
 function teamLabel(weaponTeam, t) {
@@ -12,15 +13,9 @@ function teamLabel(weaponTeam, t) {
   return t.loadoutBoth
 }
 
-function resolveThumb(skinsCatalog, defindex, paintId, fallbackUrl) {
-  if (fallbackUrl && fallbackUrl !== 'pending') return fallbackUrl
-  if (!skinsCatalog?.length || defindex == null) return null
-  const hit = skinsCatalog.find(
-    (s) =>
-      Number(s.weapon_defindex) === Number(defindex) &&
-      Number(s.paint) === Number(paintId ?? 0),
-  )
-  return hit?.image || null
+function resolveThumb(skinsCatalog, defindex, paintId) {
+  if (defindex == null) return null
+  return skinsCatalog.find(s => Number(s.weapon_defindex) === Number(defindex) && Number(s.paint) === Number(paintId ?? 0))
 }
 
 function useIsMobile(query = '(max-width: 767px)') {
@@ -38,17 +33,19 @@ function useIsMobile(query = '(max-width: 767px)') {
 }
 
 export default function LoadoutsPanel({ team, onApplied }) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const rootRef = useRef(null)
   const mobile = useIsMobile()
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState('mine') // mine | public
   const [loadouts, setLoadouts] = useState([])
   const [publicLoadouts, setPublicLoadouts] = useState([])
-  const skinsCatalog = useCatalog('/data/skins_en.json', open)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [saveOpen, setSaveOpen] = useState(false)
+  const skins = useCatalog('/data/skins_en.json', open || saveOpen)
+  const gloves = useCatalog('/data/gloves_en.json', open || saveOpen)
+  const skinsCatalog = useMemo(() => [...skins, ...gloves], [skins, gloves])
   const [name, setName] = useState('')
   const [scope, setScope] = useState('team')
   const [isPublic, setIsPublic] = useState(false)
@@ -204,12 +201,7 @@ export default function LoadoutsPanel({ team, onApplied }) {
     setError(null)
     try {
       const thumbUrl = selectedThumb
-        ? resolveThumb(
-            skinsCatalog,
-            selectedThumb.weapon_defindex,
-            selectedThumb.weapon_paint_id,
-            null,
-          )
+        ? resolveThumb(skinsCatalog, selectedThumb.weapon_defindex, selectedThumb.weapon_paint_id)?.image
         : null
       await postApi('loadouts.php', {
         action: 'save',
@@ -324,21 +316,17 @@ export default function LoadoutsPanel({ team, onApplied }) {
   }
 
   const renderRow = (item, { mine }) => {
-    const src = resolveThumb(
-      skinsCatalog,
-      item.thumb_defindex,
-      item.thumb_paint_id,
-      item.thumb_url,
-    )
+    const thumb = resolveThumb(skinsCatalog, item.thumb_defindex, item.thumb_paint_id)
+    const src = thumb?.image || (item.thumb_url !== 'pending' && item.thumb_url)
     const badge =
       item.scope === 'both' ? t.loadoutBoth : teamLabel(item.weapon_team, t)
     const publicOn = Number(item.is_public) === 1
 
     return (
       <li key={item.id} className="wp-loadouts-menu__row">
-        <div className="wp-loadouts-menu__thumb">
+        <div className="wp-loadouts-menu__thumb" {...itemProps(thumb, locale)}>
           {src ? (
-            <img src={src} alt="" draggable={false} />
+            <img src={src} alt={itemName(thumb, locale)} draggable={false} />
           ) : (
             <span className="wp-loadouts__thumb-fallback" />
           )}
@@ -590,12 +578,7 @@ export default function LoadoutsPanel({ team, onApplied }) {
                 <div className="wp-loadouts-modal__thumb-grid">
                   {candidates.map((c) => {
                     const key = `${c.weapon_team}:${c.weapon_defindex}:${c.weapon_paint_id}`
-                    const src = resolveThumb(
-                      skinsCatalog,
-                      c.weapon_defindex,
-                      c.weapon_paint_id,
-                      null,
-                    )
+                    const thumb = resolveThumb(skinsCatalog, c.weapon_defindex, c.weapon_paint_id)
                     return (
                       <button
                         key={key}
@@ -605,10 +588,11 @@ export default function LoadoutsPanel({ team, onApplied }) {
                             ? 'wp-loadouts-modal__pick is-active'
                             : 'wp-loadouts-modal__pick'
                         }
+                        {...itemProps(thumb, locale)}
                         onClick={() => setThumbKey(key)}
                       >
-                        {src ? (
-                          <img src={src} alt="" draggable={false} />
+                        {thumb?.image ? (
+                          <img src={thumb.image} alt={itemName(thumb, locale)} draggable={false} />
                         ) : (
                           <span>{c.weapon_paint_id}</span>
                         )}

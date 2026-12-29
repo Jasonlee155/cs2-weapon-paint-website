@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useI18n } from '../i18n/I18nProvider'
+import { itemName, itemProps, matchesItem } from '../lib/itemDisplay'
 import '../styles/AddonModal.css'
 
 export default function KeychainPopup({
@@ -13,7 +14,7 @@ export default function KeychainPopup({
   onSelect,
   onClose,
 }) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const titleId = useId()
   const [searchTerm, setSearchTerm] = useState('')
   const [localOffsetX, setLocalOffsetX] = useState(offsetX)
@@ -21,9 +22,8 @@ export default function KeychainPopup({
   const [localOffsetZ, setLocalOffsetZ] = useState(offsetZ)
   const [localSeed, setLocalSeed] = useState(seed)
 
-  const filteredKeychains = keychains.filter((kc) =>
-    kc.name.toLowerCase().includes(searchTerm.toLowerCase().trim()),
-  )
+  const terms = searchTerm.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const filteredKeychains = terms.length ? keychains.filter(kc => matchesItem(kc, terms)) : keychains
 
   const selected = keychains.find((k) => String(k.id) === String(selectedKeychainId))
 
@@ -85,12 +85,12 @@ export default function KeychainPopup({
 
         <div className="addon-modal__body">
           {selected ? (
-            <div className="keychain-selected">
+            <div className="keychain-selected" {...itemProps(selected, locale)}>
               <img src={selected.image} alt="" draggable={false} />
               <div>
-                <p>{selected.name}</p>
+                <p>{itemName(selected, locale)}</p>
                 <span>
-                  X: {localOffsetX} - Y: {localOffsetY} - Z: {localOffsetZ} - Seed:{' '}
+                  X: {localOffsetX} - Y: {localOffsetY} - Z: {localOffsetZ} - {t.seed}:{' '}
                   {localSeed}
                 </span>
               </div>
@@ -178,6 +178,7 @@ export default function KeychainPopup({
             {filteredKeychains.map((kc) => (
               <button
                 key={kc.id}
+                {...itemProps(kc, locale)}
                 type="button"
                 className={
                   String(kc.id) === String(selectedKeychainId)
@@ -187,7 +188,7 @@ export default function KeychainPopup({
                 onClick={() => pick(kc.id)}
               >
                 <img src={kc.image} alt="" loading="lazy" draggable={false} />
-                <span>{kc.name}</span>
+                <span>{itemName(kc, locale)}</span>
               </button>
             ))}
           </div>

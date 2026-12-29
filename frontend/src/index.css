@@ -28,6 +28,35 @@ button { color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 ::selection { background: #365dc5; color: white; }
 
+/* Use the source grade for the stripe, but lift text contrast on dark cards.
+   Selected, focused and equipped states retain their own outlines and labels. */
+[data-rarity] {
+  --grade-text: color-mix(in srgb, var(--rarity) 64%, white);
+}
+body :is(.weapon-card-shell, .skin-button, .full-loadout__card, .addon-card, .keychain-selected)[data-rarity] {
+  border-top: 3px solid var(--rarity);
+}
+body :is(.skin-showcase__thumb, .wp-loadouts-menu__thumb, .wp-loadouts-modal__pick, .weapon-card__addon-img,
+    .wc-opt-thumb, .wc-sticker-chip, .sticker-slot, .sticker-placement__slot)[data-rarity] {
+  border-bottom: 2px solid var(--rarity);
+}
+.weapon-card-shell[data-rarity] .weapon-card__head > span,
+.weapon-card-shell[data-rarity] .weapon-skin,
+body .skin-button[data-rarity] .skin-button__name,
+.full-loadout__card[data-rarity] .full-loadout__meta em,
+.skin-showcase__name[data-rarity],
+.addon-card[data-rarity] span,
+.keychain-selected[data-rarity] p { color: var(--grade-text); }
+.item-grade {
+  color: var(--grade-text);
+  background: color-mix(in srgb, var(--rarity) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--rarity) 40%, transparent);
+  border-radius: 5px;
+  padding: 3px 7px;
+  font-size: 12px;
+  line-height: 1.3;
+  font-weight: 650;
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important;

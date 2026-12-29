@@ -68,6 +68,8 @@ export function mergeStickerWithCatalog(placement, catalog) {
   return {
     ...placement,
     name: catalog?.name ?? `#${placement.id}`,
+    zh: catalog?.zh,
+    rarity: catalog?.rarity,
     image: catalog?.image ?? '',
   }
 }
