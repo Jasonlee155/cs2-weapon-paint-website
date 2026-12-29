@@ -101,7 +101,11 @@ The signed HttpOnly session cookie contains a SteamID and an absolute expiry (`S
 
 ## Docker Compose
 
-Set `SITE_DOMAIN` to the hostname, `DOMAIN_NAME` to the matching HTTPS origin, and use a MySQL host reachable **from the container**. Caddy manages HTTPS on ports 80/443. No database container is started. The default image builds and checks the local image catalog independently of the React and API builds. When hosting assets separately, set both `WP_SKIP_IMAGE_MIRROR=1` and `ASSET_BASE_URL` in `.env` for local builds.
+Use Docker Engine with the Compose plugin. Copy `.env.example` to `.env` on a fresh installation only. Set `DOMAIN_NAME` to the public HTTPS origin and use a MySQL host reachable **from the container**. No database container is started. All deployment modes share `compose.app.yml`; keep it next to your chosen Compose file. The default image builds and checks the local image catalog independently of the React and API builds. When hosting assets separately, set both `WP_SKIP_IMAGE_MIRROR=1` and `ASSET_BASE_URL` in `.env` for local builds.
+
+### Direct HTTPS (default)
+
+Leave `COMPOSE_FILE` unset and set `SITE_DOMAIN` to the public hostname. Caddy manages HTTPS on ports 80/443.
 
 ```sh
 docker compose build
@@ -109,7 +113,32 @@ docker compose build
 docker compose up -d --no-build
 ```
 
-The release workflow publishes `ghcr.io/<owner>/<repository>:<tag>` on `v2.*` tags after checks. To use a published image, set `WP_IMAGE` to the exact image/tag, then run `docker compose pull && docker compose up -d --no-build`. Switch back to a previous tag to roll back. Keep `.env`, `Caddyfile`, and `docker-compose.yml` together.
+To use a prebuilt image, set `WP_IMAGE` to the exact image/tag, then run `docker compose pull && docker compose up -d --no-build`. Switch back to a previous tag to roll back.
+
+### Existing Cloudflare Tunnel (Debian 13)
+
+The two tunnel files are **standalone alternatives**, not overrides. Neither starts Caddy or a second `cloudflared`. No tunnel token is needed in the website's `.env`. Set `DOMAIN_NAME=https://skins.example.com` using your real public hostname, not the HTTP origin. Keep your `SESSION_SECRET`, game key and database credentials. For a new secret use `openssl rand -hex 32`. If MySQL is on the Docker host use `DB_HOST=host.docker.internal` and allow the container network to reach MySQL; `127.0.0.1` inside the app means the app container itself.
+
+Choose one mode in `.env`, **replacing** any old `COMPOSE_FILE=docker-compose.yml:compose.tunnel.yml` line. Do not overwrite custom database network settings: if needed, retain those settings in a separate Compose override.
+
+| Existing connector | Set in `.env` | Tunnel HTTP service |
+| --- | --- | --- |
+| Host systemd service or host-network container | `COMPOSE_FILE=compose.cloudflared.yml` | `http://127.0.0.1:18080` |
+| Container on a user-defined Docker network | `COMPOSE_FILE=compose.cloudflared-docker.yml` and `CLOUDFLARED_NETWORK=cloudflared_default` on separate lines | `http://weapon-paints:8080` |
+
+Host mode publishes only to IPv4 loopback. To change the port, set `WP_TUNNEL_PORT` and update the tunnel origin accordingly. Container mode publishes no host ports. Replace `cloudflared_default` with the actual network shared with your connector (`docker inspect cloudflared --format '{{json .NetworkSettings.Networks}}'`, using its container name).
+
+```sh
+docker compose config --services  # only weapon-paints
+docker compose build weapon-paints
+# Fresh database only: docker compose run --rm weapon-paints node scripts/init-db.mjs
+docker compose up -d --no-build --wait
+docker compose ps
+```
+
+If migrating from a running Caddy deployment, stop and remove **only this project's** Caddy service before switching files: `docker compose -f docker-compose.yml rm -sf caddy`. This interrupts direct HTTPS, so coordinate the cutover. Changing `COMPOSE_FILE` alone does not stop an old container.
+
+In the [existing tunnel](https://developers.cloudflare.com/tunnel/concepts/routing/), map the public hostname (all paths) to the HTTP service above. Do not cache `/api/*`, `/?qr=…`, `/images_qr/*` or `/qr-login`. Check `curl -fsS https://skins.example.com/api/ready` for `{"status":"OK"}`. For updates, keep `.env` in place and run `git pull --ff-only origin V2 && docker compose up -d --build --wait`.
 
 ## Cloudflare Workers
 

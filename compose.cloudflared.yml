@@ -1,0 +1,17 @@
+# Existing cloudflared on this host (systemd or host networking).
+services:
+  weapon-paints:
+    extends:
+      file: compose.app.yml
+      service: weapon-paints
+    ports:
+      - target: 8080
+        published: "${WP_TUNNEL_PORT:-18080}"
+        host_ip: 127.0.0.1
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

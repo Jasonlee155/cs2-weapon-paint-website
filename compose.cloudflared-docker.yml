@@ -1,0 +1,21 @@
+# Existing cloudflared container: route to http://weapon-paints:8080.
+services:
+  weapon-paints:
+    extends:
+      file: compose.app.yml
+      service: weapon-paints
+    networks:
+      - default
+      - tunnel
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  tunnel:
+    external: true
+    name: ${CLOUDFLARED_NETWORK:?Set CLOUDFLARED_NETWORK to the existing cloudflared Docker network}

@@ -1,24 +1,8 @@
 services:
   weapon-paints:
-    image: ${WP_IMAGE:-weapon-paints:local}
-    build:
-      context: .
-      args:
-        WP_SKIP_IMAGE_MIRROR: ${WP_SKIP_IMAGE_MIRROR:-0}
-        VITE_WP3D_ASSET_BASE: ${VITE_WP3D_ASSET_BASE:-}
-    restart: unless-stopped
-    env_file: .env
-    environment:
-      SESSION_SECRET: ${SESSION_SECRET:?Generate a persistent random SESSION_SECRET}
-      DOMAIN_NAME: ${DOMAIN_NAME:?Set DOMAIN_NAME in .env}
-    expose:
-      - "8080"
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/api/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
-      interval: 30s
-      timeout: 8s
-      retries: 3
-      start_period: 15s
+    extends:
+      file: compose.app.yml
+      service: weapon-paints
 
   caddy:
     image: caddy:2.10-alpine
