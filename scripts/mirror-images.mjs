@@ -121,15 +121,12 @@ function downloadOnce(url) {
 }
 function collectTasks() {
   const tasks = []
-  let seenUrls = new Set()
-  let uniqueUrls = 0
-
-
+  const seenUrls = new Set()
 
   for (const cat of CATEGORIES) {
     const filePath = path.join(dataDir, cat.file)
-    if (!fs.existsSync(filePath)) continue
     const entries = JSON.parse(fs.readFileSync(filePath, 'utf8'))
+    if (!entries.length) throw new Error(`Empty catalog: ${cat.file}`)
     const used = new Set()
 
     entries.forEach((entry, idx) => {
@@ -141,11 +138,12 @@ function collectTasks() {
 
       // Self-heal: entry already points at a local path but the file is gone
       // (deleted by hand, interrupted cleanup, ...) -> re-fetch from image_remote.
-      if (img.startsWith('/img/') && remoteFallback) {
+      if (img.startsWith('/img/')) {
         used.add(img)
         const abs = path.join(imgRoot, img.replace('/img/', ''))
         if (checkOnly || force || !fs.existsSync(abs) || fs.statSync(abs).size === 0) {
-          seenUrls.add(remoteFallback)
+          if (remoteFallback) seenUrls.add(remoteFallback)
+          else if (!checkOnly) throw new Error(`No image_remote to restore ${img}`)
           tasks.push({
             category: cat.dir,
             file: cat.file,
@@ -175,8 +173,7 @@ function collectTasks() {
       tasks.push({ category: cat.dir, file: cat.file, entry, idx, remote, local })
     })
   }
-  uniqueUrls = seenUrls.size
-  log(`扫描到 ${tasks.length} 个图片引用(${uniqueUrls} 个唯一 URL)`)
+  log(`扫描到 ${tasks.length} 个图片引用(${seenUrls.size} 个唯一 URL)`)
   return tasks
 }
 
@@ -288,8 +285,6 @@ async function mirrorAndRewrite(task) {
     entry.image_remote = entry.image_remote ?? remote
     entry.image = local
     task.dirty = true
-  } else {
-    task.dirty = false
   }
   return exists && !force ? 'ok-exists' : 'downloaded'
 }

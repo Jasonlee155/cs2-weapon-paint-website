@@ -33,5 +33,6 @@ Thumbs.db
 .vscode/
 .cursor/
 
-# --- IMAGE MIRROR (build-time download, see scripts/mirror-images.mjs) ---
+# --- Game image packs (downloaded separately from the application) ---
 frontend/public/img/
+/img/

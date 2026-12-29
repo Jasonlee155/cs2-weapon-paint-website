@@ -6,8 +6,9 @@ services:
     build:
       context: .
       args:
-        WP_SKIP_IMAGE_MIRROR: ${WP_SKIP_IMAGE_MIRROR:-0}
         VITE_WP3D_ASSET_BASE: ${VITE_WP3D_ASSET_BASE:-}
+    volumes:
+      - "${WP_IMAGE_DIR:-./frontend/public/img}:/app/dist/img:ro"
     restart: unless-stopped
     env_file: .env
     environment:

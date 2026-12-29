@@ -101,7 +101,39 @@ The signed HttpOnly session cookie contains a SteamID and an absolute expiry (`S
 
 ## Docker Compose
 
-Use Docker Engine with the Compose plugin. Copy `.env.example` to `.env` on a fresh installation only. Set `DOMAIN_NAME` to the public HTTPS origin and use a MySQL host reachable **from the container**. No database container is started. All deployment modes share `compose.app.yml`; keep it next to your chosen Compose file. The default image builds and checks the local image catalog independently of the React and API builds. When hosting assets separately, set both `WP_SKIP_IMAGE_MIRROR=1` and `ASSET_BASE_URL` in `.env` for local builds.
+Use Docker Engine with the Compose plugin. Copy `.env.example` to `.env` on a fresh installation only. Set `DOMAIN_NAME` to the public HTTPS origin and use a MySQL host reachable **from the container**. No database container is started. All deployment modes share `compose.app.yml`; keep it next to your chosen Compose file. **Docker builds no longer download or contain game catalog images.** Choose a local image pack or an HTTPS asset origin before starting the site.
+
+### GitHub CI and game images
+
+The V2 workflow tests the app against MySQL and checks the Worker bundle. Pushes to `V2` publish two independent outputs after tests pass. Pull requests never publish.
+
+- GHCR application image (`linux/amd64`, `linux/arm64`), tagged `v2` and `sha-<full commit>`. The package owner must grant pull access or make the package public after the first publish.
+- GitHub prerelease `v2-images-<digest>` containing `img.tar.gz` and `img.tar.gz.sha256`. Unchanged catalogs and mirror script reuse the existing pack. The app image label `io.weapon-paints.images-tag` identifies its matching release. Wait for both jobs to succeed before a first install.
+
+**Small servers:** set `WP_IMAGE=ghcr.io/jasonlee155/cs2-weapon-paint-website:v2` and `WP_IMAGE_DIR=./img` in `.env` (adjust the repository for forks). Select the Compose ingress below, then run in the directory containing `.env`. The archive is temporary; only the extracted `img/` remains.
+
+```sh
+set -eu
+docker compose pull weapon-paints
+image=$(docker compose config --images | grep '^ghcr.io/.*/cs2-weapon-paint-website:')
+pack=$(docker image inspect "$image" --format '{{index .Config.Labels "io.weapon-paints.images-tag"}}')
+case "$pack" in v2-images-*) ;; *) echo 'Missing image pack label' >&2; exit 1;; esac
+if [ "$(cat img/.pack 2>/dev/null || true)" != "$pack" ]; then
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  url="https://github.com/Jasonlee155/cs2-weapon-paint-website/releases/download/$pack"
+  curl -fsSL "$url/img.tar.gz" -o "$tmp/img.tar.gz"
+  curl -fsSL "$url/img.tar.gz.sha256" -o "$tmp/img.tar.gz.sha256"
+  (cd "$tmp" && sha256sum -c img.tar.gz.sha256)
+  tar -xzf "$tmp/img.tar.gz"
+  echo "$pack" > img/.pack
+fi
+docker compose up -d --no-build --wait
+```
+
+**External assets (R2, OSS, COS, etc.):** instead of extracting locally, upload the same `img/` tree to your HTTPS origin and set `ASSET_BASE_URL=https://assets.example.com` without a trailing `/img`. Requests for `/img/skins/...` redirect to that origin. Uploading to object storage is optional and not automated. The app and CI do not require storage credentials.
+
+**Building from source:** for local images run `pnpm images:mirror && pnpm images:check` before deploying. Leave `WP_IMAGE_DIR` unset to mount `./frontend/public/img` read-only. Alternatively extract the release in the project root and use `WP_IMAGE_DIR=./img`. Do not use the old `WP_SKIP_IMAGE_MIRROR` flag.
 
 ### Direct HTTPS (default)
 
@@ -113,7 +145,7 @@ docker compose build
 docker compose up -d --no-build
 ```
 
-To use a prebuilt image, set `WP_IMAGE` to the exact image/tag, then run `docker compose pull && docker compose up -d --no-build`. Switch back to a previous tag to roll back.
+For prebuilt deployments follow the small-server instructions above instead of building locally.
 
 ### Existing Cloudflare Tunnel (Debian 13)
 
@@ -166,7 +198,7 @@ Helper scripts (from repo root):
 - `pnpm images:check` - require referenced catalog images to exist locally.
 - `pnpm textures:manifest` - update the 3D availability manifest.
 
-Mirrored images are git-ignored. Production JSON omits `image_remote`; keep the source catalogs for rebuilding. Steam authentication and user avatars still use external services.
+Mirrored images are git-ignored. Commit the normalized `/img/...` catalog paths after updating plugin data. Production JSON omits `image_remote`; keep the source catalogs for rebuilding. Steam authentication and user avatars still use external services.
 
 ## Legal
 
