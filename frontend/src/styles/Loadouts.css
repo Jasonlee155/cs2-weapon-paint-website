@@ -2,11 +2,12 @@
   position: relative;
 }
 
-.wp-loadouts-menu__icon {
-  font-size: 0.95rem;
-  line-height: 1;
-  opacity: 0.9;
+.wp-loadouts-menu .wp-menu-trigger {
+  background: var(--raised);
+  border-color: var(--line);
+  color: var(--text);
 }
+.wp-loadouts-menu .wp-menu-trigger:hover { border-color: var(--accent); }
 
 .wp-loadouts-menu__label {
   white-space: nowrap;

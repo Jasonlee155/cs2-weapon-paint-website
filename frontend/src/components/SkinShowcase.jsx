@@ -3,7 +3,7 @@ import { useI18n } from '../i18n/I18nProvider'
 import { mirroredSkinPath } from '../lib/mirroredSkin'
 import '../styles/SkinShowcase.css'
 
-/** Curated iconic skins - weapon/paint matched to public/data/skins_en.json */
+/** Curated skins with a local mirror and a CDN fallback for fresh checkouts. */
 const FEATURED = [
   {
     paint_name: 'AK-47 | Inheritance',
@@ -63,7 +63,7 @@ const FEATURED = [
   },
 ].map((skin) => ({ ...skin, local: mirroredSkinPath(skin.weapon, skin.paint) ?? skin.remote }))
 
-const INTERVAL_MS = 3200
+const INTERVAL_MS = 4200
 
 export default function SkinShowcase() {
   const { t } = useI18n()
@@ -81,14 +81,10 @@ export default function SkinShowcase() {
           return next
         })
       }
-      // Local mirror first; on failure try the original remote once.
       img.onload = markReady
       img.onerror = () => {
-        if (img.src !== skin.remote) {
-          img.src = skin.remote
-        } else {
-          markReady()
-        }
+        if (img.src !== skin.remote) img.src = skin.remote
+        else markReady()
       }
       img.src = skin.local
     })
@@ -98,16 +94,20 @@ export default function SkinShowcase() {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (reduced) return undefined
     const id = setInterval(() => {
-      setIndex((i) => {
+      setIndex((current) => {
         for (let step = 1; step <= FEATURED.length; step += 1) {
-          const next = (i + step) % FEATURED.length
+          const next = (current + step) % FEATURED.length
           if (ready.has(next)) return next
         }
-        return i
+        return current
       })
     }, INTERVAL_MS)
     return () => clearInterval(id)
   }, [ready])
+
+  const selectSkin = (next) => {
+    if (ready.has(next)) setIndex(next)
+  }
 
   return (
     <div className="skin-showcase" aria-label={t.skinShowcaseLabel}>
@@ -124,9 +124,16 @@ export default function SkinShowcase() {
               <img
                 className="skin-showcase__img"
                 src={skin.local}
-                alt=""
+                alt={active ? skin.paint_name : ''}
                 draggable={false}
                 loading={i === 0 ? 'eager' : 'lazy'}
+                onError={(event) => {
+                  const image = event.currentTarget
+                  if (!image.dataset.wpFallback && skin.remote && image.src !== skin.remote) {
+                    image.dataset.wpFallback = '1'
+                    image.src = skin.remote
+                  }
+                }}
               />
             </div>
           )
@@ -135,25 +142,36 @@ export default function SkinShowcase() {
       </div>
 
       <div className="skin-showcase__meta">
-        <span className="skin-showcase__eyebrow">{t.skinShowcaseLabel}</span>
         <div className="skin-showcase__caption">
           {FEATURED.map((skin, i) => (
             <strong
               key={skin.paint_name}
-              className={
-                i === index ? 'skin-showcase__name is-active' : 'skin-showcase__name'
-              }
+              className={i === index ? 'skin-showcase__name is-active' : 'skin-showcase__name'}
+              aria-hidden={i !== index}
             >
               {skin.paint_name}
             </strong>
           ))}
         </div>
-        <div className="skin-showcase__dots" aria-hidden="true">
-          {FEATURED.map((_, i) => (
-            <span
-              key={i}
-              className={i === index ? 'skin-showcase__dot is-active' : 'skin-showcase__dot'}
-            />
+        <div className="skin-showcase__selector" role="group" aria-label={t.skinShowcaseLabel}>
+          {FEATURED.map((skin, i) => (
+            <button
+              key={skin.local}
+              type="button"
+              className={i === index ? 'skin-showcase__thumb is-active' : 'skin-showcase__thumb'}
+              aria-label={skin.paint_name}
+              aria-current={i === index ? 'true' : undefined}
+              disabled={!ready.has(i)}
+              onClick={() => selectSkin(i)}
+            >
+              <img src={skin.local} alt="" draggable={false} onError={(event) => {
+                const image = event.currentTarget
+                if (!image.dataset.wpFallback && skin.remote && image.src !== skin.remote) {
+                  image.dataset.wpFallback = '1'
+                  image.src = skin.remote
+                }
+              }} />
+            </button>
           ))}
         </div>
       </div>

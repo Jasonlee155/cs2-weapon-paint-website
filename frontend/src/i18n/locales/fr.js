@@ -1,7 +1,15 @@
 /** Auto-maintained locale: fr */
 export default {
+  allWeapons: "Toutes les armes",
+  searchWeapons: "Rechercher une arme ou un skin…",
+  compactGrid: "Grille compacte",
+  emptyWeapons: "Aucune arme ou finition correspondante.",
+  catOtherShort: "Autres",
+  equipped: "Équipé",
+  defaultFinish: "Par défaut",
+  saved: "Enregistré",
   brand: "Weapon Paints",
-  signInHeading: "Connexion avec Steam",
+  signInHeading: "Votre inventaire CS2",
   tagline:
     "Connectez-vous pour gérer skins, stickers, nametags et porte-clés pour votre serveur CS2.",
   steamCta: "Se connecter avec Steam",

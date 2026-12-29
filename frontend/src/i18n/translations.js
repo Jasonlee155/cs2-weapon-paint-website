@@ -30,8 +30,16 @@ const sharedCookiesEn = {
 export const translations = {
   zh,
   en: {
+    allWeapons: "All weapons",
+    searchWeapons: "Search weapons or skins…",
+    compactGrid: "Compact grid",
+    emptyWeapons: "No matching weapons or finishes.",
+    catOtherShort: "Other",
+    equipped: "Equipped",
+    defaultFinish: "Default",
+    saved: "Saved",
     brand: "Weapon Paints",
-    signInHeading: "Sign in with Steam",
+    signInHeading: "Your CS2 loadout",
     tagline:
       "Log in to manage skins, stickers, nametags and keychains for your CS2 server.",
     steamCta: "Sign in with Steam",
@@ -273,8 +281,16 @@ export const translations = {
     stickerSlotEmpty: "Pick a sticker for this slot first.",
   },
   pl: {
+    allWeapons: "Wszystkie bronie",
+    searchWeapons: "Szukaj broni lub skinów…",
+    compactGrid: "Widok kompaktowy",
+    emptyWeapons: "Brak pasujących broni lub skinów.",
+    catOtherShort: "Inne",
+    equipped: "Założono",
+    defaultFinish: "Domyślny",
+    saved: "Zapisano",
     brand: "Weapon Paints",
-    signInHeading: "Zaloguj przez Steam",
+    signInHeading: "Twój ekwipunek CS2",
     tagline:
       "Zaloguj się, aby zarządzać skinami, naklejkami, nametagami i brelokami na serwerze CS2.",
     steamCta: "Zaloguj przez Steam",
@@ -534,8 +550,16 @@ export const translations = {
     stickerSlotEmpty: "Najpierw wybierz naklejkę dla tego slotu.",
   },
   de: {
+    allWeapons: "Alle Waffen",
+    searchWeapons: "Waffen oder Skins suchen…",
+    compactGrid: "Kompakte Ansicht",
+    emptyWeapons: "Keine passenden Waffen oder Skins.",
+    catOtherShort: "Weitere",
+    equipped: "Ausgerüstet",
+    defaultFinish: "Standard",
+    saved: "Gespeichert",
     brand: "Weapon Paints",
-    signInHeading: "Mit Steam anmelden",
+    signInHeading: "Dein CS2-Inventar",
     tagline:
       "Melde dich an, um Skins, Sticker, Nametags und Keychains für deinen CS2-Server zu verwalten.",
     steamCta: "Mit Steam anmelden",

@@ -50,7 +50,7 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
   const [wp3d, setWp3d] = useState(null)
   const [tourOpen, setTourOpen] = useState(false)
   const [beta3d, setBeta3d] = useState(false)
-  const [skinSearch, setSkinSearch] = useState('')
+  const [skinSearch, setSkinSearch] = useState(weapon.catalogQuery || '')
   const deferredSkinSearch = useDeferredValue(skinSearch)
 
   const isKnife = weapon.name.includes('knife') || weapon.name.includes('bayonet')
@@ -87,7 +87,7 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
 
   useEffect(() => {
     setPreviewMode('2d')
-    setSkinSearch('')
+    setSkinSearch(weapon.catalogQuery || '')
     if (isMusic || isPin) setApplyBothTeams(true)
   }, [weapon, isMusic, isPin])
 
@@ -144,7 +144,7 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
 
   useEffect(() => {
     if (isCustom) return
-    setWear(weapon.savedWear ?? 0)
+    setWear(Number(Number(weapon.savedWear ?? 0).toFixed(6)))
     setSeed(weapon.savedSeed ?? 0)
     setNametag(weapon.savedNametag ?? '')
     setStatTrakEnabled(weapon.savedStatTrakEnabled ?? false)
@@ -220,7 +220,7 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
     const fallbackGloveImage =
       effectiveTeam === 2 ? '/others/tt_gloves.png' : '/others/ct_gloves.png'
 
-    setWear(weapon.wear ?? 0)
+    setWear(Number(Number(weapon.wear ?? 0).toFixed(6)))
     setSeed(weapon.seed ?? 0)
 
     fetchCatalog('/data/gloves_en.json')
@@ -542,7 +542,6 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
       </div>
 
       <div className="weapon-customizer-body">
-        <div className="weapon-customizer-body__inner">
         {!isCustom && (
           <>
             {showStickerPopup && (
@@ -596,6 +595,7 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
           </>
         )}
 
+        <div className="wc-editor-layout">
         <section className="wc-hero">
           {show3dToggle && (
             <div className="preview-mode-toggle" role="group" aria-label={t.previewMode}>
@@ -640,6 +640,13 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
                   className="wc-hero__image"
                   draggable={false}
                 />
+              ) : weapon.image ? (
+                <img
+                  src={weapon.image}
+                  alt={getWeaponLabel(weapon.name)}
+                  className="wc-hero__image wc-hero__image--default"
+                  draggable={false}
+                />
               ) : (
                 <div className="wc-hero__empty">{t.selectSkin}</div>
               )}
@@ -668,13 +675,13 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
             {selectedSkin && (!isCustom || isGloves) && (
               <p className="wc-hero__sub">
                 {[
-                  !isGloves && nametag ? `Nametag: ${nametag}` : null,
-                  `Wear ${wear}`,
-                  `Seed ${seed}`,
+                  !isGloves && nametag ? `${t.nametag}: ${nametag}` : null,
+                  `${t.wear} ${wear}`,
+                  `${t.seed} ${seed}`,
                   !isGloves && statTrakEnabled ? `ST ${statTrakKills}` : null,
                 ]
                   .filter(Boolean)
-                  .join(' - ')}
+                  .join(' · ')}
               </p>
             )}
             {isAgent && selectedSkin?.model && (
@@ -846,6 +853,7 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
           </section>
         )}
 
+
         <section className="wc-skins" aria-label={t.skinListLabel}>
           <div className="wc-skins__toolbar">
             <h3 className="wc-skins__title">{t.skinListLabel}</h3>
@@ -881,8 +889,9 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
                   className={
                     isSkinSelected(skin) ? 'skin-button selected' : 'skin-button'
                   }
-                  onClick={() => setSelectedSkin(skin)}
-                  title={skin.paint_name}
+                    onClick={() => setSelectedSkin(skin)}
+                    aria-pressed={isSkinSelected(skin)}
+                    title={skin.paint_name}
                 >
                   {has3d && (
                     <span className="skin-badge-3d" title={t.preview3dAvailable}>
@@ -891,7 +900,7 @@ export default function WeaponCustomizer({ weapon, onClose, onSave, onReset }) {
                   )}
                   <img
                     src={skin.image}
-                    alt={skin.paint_name}
+                    alt=""
                     className="skin-thumb"
                     draggable={false}
                     loading="lazy"

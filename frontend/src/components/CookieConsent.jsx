@@ -32,21 +32,18 @@ export default function CookieConsent() {
   const { t } = useI18n()
   const panelId = useId()
   const [mounted, setMounted] = useState(false)
-  const [hasChoice, setHasChoice] = useState(true)
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
     const decided = readCookieConsent() != null
-    setHasChoice(decided)
     setOpen(!decided)
     setMounted(true)
   }, [])
 
   if (!mounted) return null
 
-  const decide = (analytics) => {
-    writeCookieConsent(analytics)
-    setHasChoice(true)
+  const decide = () => {
+    writeCookieConsent(false)
     setOpen(false)
   }
 
@@ -74,6 +71,8 @@ export default function CookieConsent() {
             </div>
           </div>
 
+          <details>
+            <summary>{t.cookieSettings}</summary>
           <ul className="cookie-dock__list">
             {COOKIE_INVENTORY.map((item) => (
               <li key={item.id}>
@@ -83,33 +82,15 @@ export default function CookieConsent() {
               </li>
             ))}
           </ul>
-
-          <div className="cookie-dock__actions">
-            <button
-              type="button"
-              className="cookie-dock__btn cookie-dock__btn--ghost"
-              onClick={() => decide(false)}
-            >
-              {t.cookieEssential}
-            </button>
-            <button
-              type="button"
-              className="cookie-dock__btn cookie-dock__btn--primary"
-              onClick={() => decide(false)}
-            >
-              {t.cookieAccept}
-            </button>
-          </div>
+          </details>
+          <button type="button" className="cookie-dock__confirm" onClick={decide}>{t.cookieAccept}</button>
         </div>
       )}
 
       <button
         type="button"
-        className={
-          hasChoice
-            ? 'cookie-dock__fab'
-            : 'cookie-dock__fab cookie-dock__fab--pending'
-        }
+        className="cookie-dock__fab"
+        title={t.cookieSettings}
         aria-expanded={open}
         aria-controls={panelId}
         aria-label={t.cookieSettings}

@@ -26,27 +26,22 @@ export default function Page({ user, team, setTeam, category, setCategory }) {
     window.location.href = apiUrl('steamauth/logout.php')
   }
 
+  const brand = (
+    <>
+      <img className="app-topbar__emblem" src="/images/wp-emblem.svg" width={34} height={34} alt="" draggable={false} />
+      <span className="app-topbar__brand">{t.brand}</span>
+    </>
+  )
+
   return (
     <div className={team ? 'app-shell' : 'app-shell app-shell--pick'}>
       <header className="app-topbar">
         <div className="app-topbar__inner">
           <div className="app-topbar__left">
-            <img
-              className="app-topbar__emblem"
-              src="/images/wp-emblem.svg"
-              width={34}
-              height={34}
-              alt=""
-              draggable={false}
-            />
-            <span className="app-topbar__brand">{t.brand}</span>
-            {team && (
-              <TeamSwitcher
-                team={team}
-                onSelect={setTeam}
-                onBack={() => setTeam(null)}
-              />
-            )}
+            {team ? (
+              <button type="button" className="app-topbar__home" onClick={() => setTeam(null)} aria-label={t.teamBack} title={t.teamBack}>{brand}</button>
+            ) : <div className="app-topbar__home">{brand}</div>}
+            {team && <TeamSwitcher team={team} onSelect={setTeam} />}
           </div>
 
           <div className="app-topbar__right">

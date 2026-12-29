@@ -14,8 +14,16 @@ const outDir = path.join(root, "frontend", "src", "i18n", "locales");
 const en = JSON.parse(fs.readFileSync(enPath, "utf8"));
 
 const fr = {
+  allWeapons: "Toutes les armes",
+  searchWeapons: "Rechercher une arme ou un skin…",
+  compactGrid: "Grille compacte",
+  emptyWeapons: "Aucune arme ou finition correspondante.",
+  catOtherShort: "Autres",
+  equipped: "Équipé",
+  defaultFinish: "Par défaut",
+  saved: "Enregistré",
   brand: "Weapon Paints",
-  signInHeading: "Connexion avec Steam",
+  signInHeading: "Votre inventaire CS2",
   tagline:
     "Connectez-vous pour gérer skins, stickers, nametags et porte-clés pour votre serveur CS2.",
   steamCta: "Se connecter avec Steam",
@@ -271,8 +279,16 @@ const fr = {
 };
 
 const ru = {
+  allWeapons: "Всё оружие",
+  searchWeapons: "Поиск оружия или скинов…",
+  compactGrid: "Компактный вид",
+  emptyWeapons: "Нет подходящего оружия или скинов.",
+  catOtherShort: "Прочее",
+  equipped: "Выбрано",
+  defaultFinish: "Стандартный",
+  saved: "Сохранено",
   brand: "Weapon Paints",
-  signInHeading: "Вход через Steam",
+  signInHeading: "Ваш арсенал CS2",
   tagline:
     "Войдите, чтобы управлять скинами, стикерами, неймтегами и брелками для вашего CS2-сервера.",
   steamCta: "Войти через Steam",
@@ -522,8 +538,16 @@ const ru = {
 };
 
 const uk = {
+  allWeapons: "Уся зброя",
+  searchWeapons: "Пошук зброї або скінів…",
+  compactGrid: "Компактний вигляд",
+  emptyWeapons: "Немає відповідної зброї або скінів.",
+  catOtherShort: "Інше",
+  equipped: "Вибрано",
+  defaultFinish: "Стандартний",
+  saved: "Збережено",
   brand: "Weapon Paints",
-  signInHeading: "Вхід через Steam",
+  signInHeading: "Ваш арсенал CS2",
   tagline:
     "Увійдіть, щоб керувати скінами, стікерами, неймтегами та брелками для вашого CS2-сервера.",
   steamCta: "Увійти через Steam",

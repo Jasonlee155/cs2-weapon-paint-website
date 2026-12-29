@@ -1,4 +1,4 @@
-/** Human-readable weapon labels. Technical id stays as subtitle. */
+/** Human-readable weapon labels, keyed by the plugin's internal names. */
 
 const WEAPON_LABELS = {
   ak47: 'AK-47',
@@ -106,10 +106,6 @@ export function getWeaponLabel(name) {
     .replace(/\b\w/g, (c) => c.toUpperCase())
 }
 
-export function getWeaponSubtitle(name) {
-  return normalizeWeaponKey(name)
-}
-
 /** Positive CS2 weapon defindex from card / skin row (ignores null/0). */
 export function resolveWeaponDefindex(weapon, skin = null) {
   const candidates = [
@@ -135,6 +131,7 @@ export function sortCategories(categories) {
 }
 
 const CATEGORY_TO_SLUG = {
+  All: 'all',
   Loadout: 'loadout',
   Rifle: 'rifle',
   Sniper: 'sniper',

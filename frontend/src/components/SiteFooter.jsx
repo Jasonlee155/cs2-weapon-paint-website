@@ -130,7 +130,7 @@ export default function SiteFooter({ variant = 'app' }) {
         <RelatedProjectsDropdown />
         <a
           className="site-footer__github"
-          href="https://github.com/skullboypl/cs2-weapon-paint-website/"
+          href="https://github.com/Jasonlee155/cs2-weapon-paint-website/"
           target="_blank"
           rel="noopener noreferrer"
           aria-label={t.githubLabel}

@@ -1,7 +1,15 @@
 /** Simplified Chinese locale. */
 export default {
+  "allWeapons": "全部武器",
+  "searchWeapons": "搜索武器或皮肤…",
+  "compactGrid": "紧凑视图",
+  "emptyWeapons": "没有匹配的武器或皮肤。",
+  "catOtherShort": "其他",
+  "equipped": "已装备",
+  "defaultFinish": "默认外观",
+  "saved": "已保存",
   "brand": "武器涂装",
-  "signInHeading": "使用 Steam 登录",
+  "signInHeading": "你的 CS2 武器库",
   "tagline": "登录后管理 CS2 服务器的皮肤、印花、名称标签和挂件。",
   "steamCta": "使用 Steam 登录",
   "steamAria": "使用 Steam 登录",

@@ -321,131 +321,20 @@ export function HeaderUserMenu({ user, onLogout }) {
   )
 }
 
-export function TeamSwitcher({ team, onSelect, onBack }) {
+export function TeamSwitcher({ team, onSelect }) {
   const { t } = useI18n()
-  const [open, setOpen] = useState(false)
-  const rootRef = useRef(null)
-  const mobile = useIsMobile()
-
-  useClickOutside(rootRef, open && !mobile, () => setOpen(false))
-
-  useEffect(() => {
-    if (!(open && mobile)) return undefined
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.body.style.overflow = prev
-    }
-  }, [open, mobile])
-
-  if (!team) return null
-
-  const isT = team === 'T'
-  const label = isT ? t.teamT : t.teamCt
-  const code = isT ? 'T' : 'CT'
-
-  const pick = (next) => {
-    setOpen(false)
-    if (next !== team) onSelect?.(next)
-  }
-
-  const list = (
-    <ul className="wp-menu-list" role="listbox" aria-label={t.teamSwitcherLabel}>
-      <li>
-        <button
-          type="button"
-          role="option"
-          aria-selected={isT}
-          className={isT ? 'wp-menu-item wp-team-option is-active is-t' : 'wp-menu-item wp-team-option is-t'}
-          onClick={() => pick('T')}
-        >
-          <span className="wp-team-pill wp-team-pill--t" aria-hidden>
-            T
-          </span>
-          <span className="wp-menu-item__label">{t.teamT}</span>
-        </button>
-      </li>
-      <li>
-        <button
-          type="button"
-          role="option"
-          aria-selected={!isT}
-          className={
-            !isT ? 'wp-menu-item wp-team-option is-active is-ct' : 'wp-menu-item wp-team-option is-ct'
-          }
-          onClick={() => pick('CT')}
-        >
-          <span className="wp-team-pill wp-team-pill--ct" aria-hidden>
-            CT
-          </span>
-          <span className="wp-menu-item__label">{t.teamCt}</span>
-        </button>
-      </li>
-      <li className="wp-menu-sep" aria-hidden="true" />
-      <li>
-        <button
-          type="button"
-          className="wp-menu-item wp-team-back"
-          onClick={() => {
-            setOpen(false)
-            onBack?.()
-          }}
-        >
-          <span className="wp-menu-item__label">{t.teamBack}</span>
-        </button>
-      </li>
-    </ul>
-  )
-
   return (
-    <div className="wp-menu wp-team-switch" ref={rootRef}>
-      <button
-        type="button"
-        className={
-          open
-            ? `wp-team-trigger is-open wp-team-trigger--${code.toLowerCase()}`
-            : `wp-team-trigger wp-team-trigger--${code.toLowerCase()}`
-        }
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label={t.teamSwitcherLabel}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <span className={`wp-team-pill wp-team-pill--${code.toLowerCase()}`} aria-hidden>
-          {code}
-        </span>
-        <span className="wp-team-trigger__name">{label}</span>
-        <span className="wp-menu-caret" aria-hidden>
-          ▾
-        </span>
-      </button>
-
-      {open && !mobile && (
-        <div className="wp-menu-panel wp-team-panel">{list}</div>
-      )}
-
-      {open &&
-        mobile &&
-        createPortal(
-          <div className="wp-sheet" role="dialog" aria-label={t.teamSwitcherLabel}>
-            <button
-              type="button"
-              className="wp-sheet__backdrop"
-              aria-label={t.menuClose}
-              onClick={() => setOpen(false)}
-            />
-            <div className="wp-sheet__panel">
-              <div className="wp-sheet__head">
-                <strong>{t.teamSwitcherLabel}</strong>
-                <button type="button" className="wp-sheet__x" onClick={() => setOpen(false)}>
-                  ×
-                </button>
-              </div>
-              <div className="wp-sheet__body">{list}</div>
-            </div>
-          </div>,
-          document.body,
-        )}
+    <div className="wp-teams" role="group" aria-label={t.teamSwitcherLabel}>
+      {['T', 'CT'].map(code => {
+        const label = code === 'T' ? t.teamT : t.teamCt
+        return (
+          <button key={code} type="button" aria-pressed={team === code} aria-label={label}
+            className={`wp-teams__button wp-teams__button--${code.toLowerCase()}`}
+            onClick={() => { if (code !== team) onSelect(code) }}>
+            <strong>{code}</strong><span>{label}</span>
+          </button>
+        )
+      })}
     </div>
   )
 }

@@ -197,5 +197,37 @@
 @media (max-width: 900px) {
   .sticker-placement {
     width: 100%;
+    max-width: none;
+    box-sizing: border-box;
+    padding: 12px;
+    border-color: var(--line, #2b3343);
+    border-radius: 9px;
+    background: var(--panel, #171c27);
   }
+
+  .sticker-placement__slots {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .sticker-placement__field-controls {
+    grid-template-columns: minmax(0, 1fr) 4.5rem;
+  }
+}
+
+@media (max-width: 420px) {
+  .sticker-placement__field-controls {
+    grid-template-columns: minmax(0, 1fr) 4rem;
+    gap: 6px;
+  }
+
+  .sticker-placement__field-controls input[type='number'] {
+    min-width: 0;
+  }
+}
+
+.sticker-placement {
+  background: var(--panel, #171c27);
+  border-color: var(--line, #2b3343);
 }

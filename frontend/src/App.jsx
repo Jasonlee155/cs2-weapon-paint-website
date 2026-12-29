@@ -52,9 +52,9 @@ function readRememberedTeam() {
 
 function readRememberedCategory() {
   try {
-    return localStorage.getItem(CAT_STORAGE_KEY) || 'Rifle'
+    return localStorage.getItem(CAT_STORAGE_KEY) || 'All'
   } catch {
-    return 'Rifle'
+    return 'All'
   }
 }
 
@@ -91,7 +91,7 @@ function TeamRoute({ user }) {
     navigate(loadoutPath(next, readRememberedCategory()))
   }
 
-  return <Page user={user} team={null} setTeam={setTeam} category="Rifle" setCategory={() => {}} />
+  return <Page user={user} team={null} setTeam={setTeam} />
 }
 
 function LoadoutRoute({ user }) {

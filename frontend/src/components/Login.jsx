@@ -18,9 +18,9 @@ export default function Login() {
   }, [])
 
   useEffect(() => {
-    if (!showSafety) return
-    const onKey = (e) => {
-      if (e.key === 'Escape') setShowSafety(false)
+    if (!showSafety) return undefined
+    const onKey = (event) => {
+      if (event.key === 'Escape') setShowSafety(false)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -34,9 +34,9 @@ export default function Login() {
     <div className="login-shell">
       <MapBackdrop />
 
-      <div className="login-panel" role="main">
+      <main className="login-panel">
         <header className="login-panel__head">
-          <div className="login-panel__brand">
+          <a className="login-panel__brand" href="/" aria-label={t.brand}>
             <img
               className="login-panel__emblem"
               src="/images/wp-emblem.svg"
@@ -46,13 +46,14 @@ export default function Login() {
               draggable={false}
             />
             <span>{t.brand}</span>
-          </div>
+          </a>
           <LangDropdown compact />
         </header>
 
         <div className="login-panel__grid">
-          <section className="login-col login-col--main">
-            <h1 className="login-col__label">{t.signInHeading}</h1>
+          <section className="login-col login-col--main" aria-labelledby="login-heading">
+            <div className="login-col__kicker" aria-hidden="true" />
+            <h1 id="login-heading" className="login-col__label">{t.signInHeading}</h1>
             <p className="login-col__tagline">{t.tagline}</p>
 
             <button
@@ -69,6 +70,7 @@ export default function Login() {
                 draggable={false}
               />
               <span>{t.steamCta}</span>
+              <span className="login-steam-btn__arrow" aria-hidden="true">→</span>
             </button>
 
             <button
@@ -80,11 +82,13 @@ export default function Login() {
             </button>
           </section>
 
-          <section className="login-col login-col--side" aria-label={t.sideHeading}>
-            <h2 className="login-col__label">{t.sideHeading}</h2>
+          <section className="login-col login-col--side" aria-labelledby="showcase-heading">
+            <div className="login-side-heading">
+              <span className="login-side-heading__mark" aria-hidden="true" />
+              <h2 id="showcase-heading" className="login-col__label">{t.skinShowcaseLabel}</h2>
+            </div>
             <div className="login-side-card">
               <SkinShowcase />
-              <p className="login-side-card__hint">{t.sideHint}</p>
               <ul className="login-side-card__list">
                 {t.features.map((item) => (
                   <li key={item}>{item}</li>
@@ -95,7 +99,7 @@ export default function Login() {
         </div>
 
         <SiteFooter variant="login" />
-      </div>
+      </main>
 
       {showSafety && (
         <div
@@ -108,7 +112,7 @@ export default function Login() {
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            onClick={(e) => e.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
           >
             <h2 id={titleId}>{t.safetyTitle}</h2>
             <ul>

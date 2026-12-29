@@ -1,4 +1,4 @@
-/* Header language + user menus (SKULLBOY-inspired dropdown / mobile sheet) */
+/* Header controls and mobile sheets */
 
 .wp-menu {
   position: relative;
@@ -11,16 +11,14 @@
   appearance: none;
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  margin: 0;
-  padding: 0.35rem 0.55rem 0.35rem 0.4rem;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.28);
-  color: #fff;
-  font: inherit;
-  font-size: 0.82rem;
-  font-weight: 700;
+  gap: 8px;
+  min-height: 38px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #c6d0e0;
+  font: 600 13px var(--font);
   cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
@@ -29,8 +27,8 @@
 .wp-user-trigger:hover,
 .wp-menu-trigger.is-open,
 .wp-user-trigger.is-open {
-  border-color: rgba(102, 192, 244, 0.55);
-  background: rgba(0, 0, 0, 0.4);
+  border-color: var(--line);
+  background: var(--raised);
 }
 
 .wp-menu-flag {
@@ -127,100 +125,42 @@
   letter-spacing: 0.06em;
 }
 
-/* Team switcher */
-.wp-team-trigger {
-  appearance: none;
-  display: inline-flex;
+.wp-teams {
+  display: flex;
+  padding: 3px;
+  gap: 2px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.wp-teams__button {
+  display: flex;
   align-items: center;
-  gap: 0.55rem;
-  margin: 0;
-  padding: 0.35rem 0.65rem 0.35rem 0.4rem;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  font: inherit;
-  font-size: 0.88rem;
-  font-weight: 800;
+  justify-content: center;
+  gap: 8px;
+  min-height: 32px;
+  min-width: 44px;
+  padding: 4px 12px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  font: 600 13px var(--font);
+  color: var(--muted);
 }
-
-.wp-team-trigger--t {
-  color: #ffe2a3;
-  background: linear-gradient(180deg, rgba(232, 186, 90, 0.22), rgba(120, 70, 10, 0.35));
-  border-color: rgba(232, 186, 90, 0.55);
-  box-shadow: 0 0 0 1px rgba(232, 186, 90, 0.12);
+.wp-teams__button span { white-space: nowrap; }
+.wp-teams__button:hover { color: var(--text); }
+.wp-teams__button--t { --team: var(--gold); }
+.wp-teams__button--ct { --team: #86baff; }
+.wp-teams__button strong { font-weight: 800; color: var(--team); }
+.wp-teams__button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--team) 14%, var(--bg));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--team) 35%, transparent);
+  color: var(--team);
 }
-
-.wp-team-trigger--ct {
-  color: #d7efff;
-  background: linear-gradient(180deg, rgba(102, 192, 244, 0.22), rgba(20, 70, 120, 0.35));
-  border-color: rgba(102, 192, 244, 0.55);
-  box-shadow: 0 0 0 1px rgba(102, 192, 244, 0.12);
-}
-
-.wp-team-trigger:hover,
-.wp-team-trigger.is-open {
-  filter: brightness(1.08);
-}
-
-.wp-team-trigger__name {
-  font-family: 'Oswald', 'Noto Sans', sans-serif;
-  font-size: 0.95rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.wp-team-pill {
-  display: inline-grid;
-  place-items: center;
-  min-width: 1.55rem;
-  height: 1.55rem;
-  padding: 0 0.3rem;
-  border-radius: 3px;
-  font-size: 0.68rem;
-  font-weight: 900;
-  letter-spacing: 0.04em;
-  line-height: 1;
-}
-
-.wp-team-pill--t {
-  color: #1a1205;
-  background: #e8ba5a;
-}
-
-.wp-team-pill--ct {
-  color: #041018;
-  background: #66c0f4;
-}
-
-.wp-team-panel {
-  min-width: 15.5rem;
-  left: 0;
-  right: auto;
-}
-
-.wp-menu-sep {
-  height: 1px;
-  margin: 0.35rem 0.4rem;
-  background: rgba(255, 255, 255, 0.08);
-  list-style: none;
-}
-
-.wp-team-option.is-t.is-active {
-  background: rgba(232, 186, 90, 0.16);
-}
-
-.wp-team-option.is-ct.is-active {
-  background: rgba(102, 192, 244, 0.16);
-}
-
-.wp-team-back {
-  color: #8f98a0;
-}
-
-.wp-team-back:hover {
-  color: #fff;
+@media (max-width: 1130px) {
+  .wp-teams__button span { display: none; }
+  .wp-teams__button { min-height: 36px; }
 }
 
 /* User trigger */
@@ -230,10 +170,11 @@
 }
 
 .wp-user-trigger__avatar {
-  width: 34px;
-  height: 34px;
-  border-radius: 3px;
-  border: 2px solid #66c0f4;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid #536689;
+  background: var(--raised);
   object-fit: cover;
 }
 
@@ -355,13 +296,8 @@
 }
 
 .wp-user-copy:hover {
-  border-color: #66c0f4;
+  border-color: var(--accent);
   color: #fff;
-}
-  font-size: 0.95rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .wp-user-links {
@@ -474,17 +410,7 @@
     display: none;
   }
 
-  .wp-team-trigger__name {
-    max-width: 7.5rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-}
-
-@media (max-width: 520px) {
-  .wp-team-trigger__name {
-    display: none;
-  }
+  .wp-teams__button { min-height: 38px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -486,9 +486,9 @@ export default function LoadoutsPanel({ team, onApplied }) {
         aria-label={t.loadoutsTitle}
         onClick={() => setOpen((v) => !v)}
       >
-        <span className="wp-loadouts-menu__icon" aria-hidden>
-          ⧉
-        </span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+          <path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5" />
+        </svg>
         <span className="wp-loadouts-menu__label">{t.loadoutsShort}</span>
         <span className="wp-loadouts-menu__count">{loadouts.length}</span>
         <span className="wp-menu-caret" aria-hidden>

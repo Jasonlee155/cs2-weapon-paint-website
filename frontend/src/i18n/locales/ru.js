@@ -1,7 +1,15 @@
 /** Auto-maintained locale: ru */
 export default {
+  allWeapons: "Всё оружие",
+  searchWeapons: "Поиск оружия или скинов…",
+  compactGrid: "Компактный вид",
+  emptyWeapons: "Нет подходящего оружия или скинов.",
+  catOtherShort: "Прочее",
+  equipped: "Выбрано",
+  defaultFinish: "Стандартный",
+  saved: "Сохранено",
   brand: "Weapon Paints",
-  signInHeading: "Вход через Steam",
+  signInHeading: "Ваш арсенал CS2",
   tagline:
     "Войдите, чтобы управлять скинами, стикерами, неймтегами и брелками для вашего CS2-сервера.",
   steamCta: "Войти через Steam",

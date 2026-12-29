@@ -5,7 +5,7 @@ export default function TeamSelector({ onSelect }) {
   const { t } = useI18n()
 
   return (
-    <section className="team-pick" aria-label={t.chooseTeam}>
+    <section className="team-pick" aria-labelledby="team-pick-heading">
       <div className="team-pick__atmosphere" aria-hidden="true">
         <img src="/images/maps/de_dust2.png" alt="" draggable={false} />
         <div className="team-pick__veil" />
@@ -13,7 +13,8 @@ export default function TeamSelector({ onSelect }) {
 
       <div className="team-pick__container">
         <header className="team-pick__heading">
-          <h1>{t.chooseTeam}</h1>
+          <span className="team-pick__eyebrow" aria-hidden="true" />
+          <h1 id="team-pick-heading">{t.chooseTeam}</h1>
           <p>{t.chooseTeamHint}</p>
         </header>
 
@@ -22,10 +23,11 @@ export default function TeamSelector({ onSelect }) {
             type="button"
             className="team-board team-board--t"
             onClick={() => onSelect('T')}
+            aria-label={t.teamT}
           >
             <div className="team-board__meta">
-              <span className="team-board__name">{t.teamT}</span>
               <span className="team-board__tag">T</span>
+              <span className="team-board__name">{t.teamT}</span>
             </div>
 
             <div className="team-board__stage">
@@ -38,17 +40,18 @@ export default function TeamSelector({ onSelect }) {
               />
             </div>
 
-            <span className="team-board__cta">{t.selectTeam}</span>
+            <span className="team-board__cta">{t.selectTeam}<b aria-hidden="true">→</b></span>
           </button>
 
           <button
             type="button"
             className="team-board team-board--ct"
             onClick={() => onSelect('CT')}
+            aria-label={t.teamCt}
           >
             <div className="team-board__meta">
-              <span className="team-board__name">{t.teamCt}</span>
               <span className="team-board__tag">CT</span>
+              <span className="team-board__name">{t.teamCt}</span>
             </div>
 
             <div className="team-board__stage">
@@ -61,7 +64,7 @@ export default function TeamSelector({ onSelect }) {
               />
             </div>
 
-            <span className="team-board__cta">{t.selectTeam}</span>
+            <span className="team-board__cta">{t.selectTeam}<b aria-hidden="true">→</b></span>
           </button>
         </div>
       </div>

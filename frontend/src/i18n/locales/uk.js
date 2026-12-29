@@ -1,7 +1,15 @@
 /** Auto-maintained locale: uk */
 export default {
+  allWeapons: "Уся зброя",
+  searchWeapons: "Пошук зброї або скінів…",
+  compactGrid: "Компактний вигляд",
+  emptyWeapons: "Немає відповідної зброї або скінів.",
+  catOtherShort: "Інше",
+  equipped: "Вибрано",
+  defaultFinish: "Стандартний",
+  saved: "Збережено",
   brand: "Weapon Paints",
-  signInHeading: "Вхід через Steam",
+  signInHeading: "Ваш арсенал CS2",
   tagline:
     "Увійдіть, щоб керувати скінами, стікерами, неймтегами та брелками для вашого CS2-сервера.",
   steamCta: "Увійти через Steam",
