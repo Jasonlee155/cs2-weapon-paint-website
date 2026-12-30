@@ -185,7 +185,7 @@ export default function Weapons({ team, category: selectedCategory, onCategoryCh
     let cancelled = false;
     setDbError(null);
     setDbBubbleOpen(true);
-    postApi('skins.php', { action: 'bootstrap', team }, { ttlMs: 4000 }).then(
+    postApi('loadout', { action: 'bootstrap', team }, { ttlMs: 4000 }).then(
       (boot) => {
         if (cancelled) return;
         setKnifeEquipped(toWeaponKnifeId(boot.knife));
@@ -285,7 +285,7 @@ export default function Weapons({ team, category: selectedCategory, onCategoryCh
       : 'weapon_knife';
     setChangingKnife(true);
     try {
-      const res = await postApi('knife.php', {
+      const res = await postApi('knife', {
         action: 'set',
         team,
         knife: knifeName,
@@ -294,7 +294,7 @@ export default function Weapons({ team, category: selectedCategory, onCategoryCh
         throw new Error(res.error || res.errorDB);
       }
       setKnifeEquipped(toWeaponKnifeId(res.knife || knifeName));
-      invalidateApiCache('skins.php');
+      invalidateApiCache('loadout');
       return true;
     } catch (err) {
       setNotice({ error: true, message: err.message });
@@ -387,8 +387,8 @@ const handleWeaponClick = (card) => {
           body[`weapon_sticker_${i}`] = typeof slot === 'string' ? slot : serializeSticker(slot);
         }
       }
-      await postApi('skins.php', { ...body, team });
-      invalidateApiCache('skins.php');
+      await postApi('loadout', { ...body, team });
+      invalidateApiCache('loadout');
       refreshWeapons();
       setSelectedWeapon(null);
       setNotice({ message: `${getWeaponLabel(selectedWeapon.name, locale)} · ${t.saved}` });
@@ -410,8 +410,8 @@ const handleWeaponClick = (card) => {
     });
     if (!ok) return;
     try {
-      await postApi('skins.php', { action: 'reset_team', team });
-      invalidateApiCache('skins.php');
+      await postApi('loadout', { action: 'reset_team', team });
+      invalidateApiCache('loadout');
       setDbSkins([]);
       setKnifeEquipped('weapon_knife');
       setEquipment(null);

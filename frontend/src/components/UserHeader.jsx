@@ -2,8 +2,9 @@ import React from 'react'
 import { apiUrl } from '../lib/api'
 
 export default function UserHeader({ user }) {
-  const handleLogout = () => {
-    window.location.href = apiUrl('steamauth/logout.php')
+  const handleLogout = async () => {
+    await fetch(apiUrl('v1/auth/logout'), { method: 'POST', credentials: 'include' })
+    window.location.assign('/')
   }
 
   return (

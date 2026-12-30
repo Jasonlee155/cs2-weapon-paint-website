@@ -1,4 +1,5 @@
-import { type App, type Db, type Fields, badRequest, fields } from './core.js'
+import { currentUser } from './session.js'
+import { type App, type Context, type Db, type Fields, badRequest, fields } from './core.js'
 
 type Team = 2 | 3
 type Agents = { agent_t: string | null; agent_ct: string | null }
@@ -32,8 +33,8 @@ const savePaint = skinUpsert(paintColumns)
 const saveSkin = skinUpsert(skinColumns)
 
 function teamId(value: string | undefined): Team {
-  if (value === 'T') return 2
-  if (value === 'CT') return 3
+  if (value?.toUpperCase() === 'T' || value === '2') return 2
+  if (value?.toUpperCase() === 'CT' || value === '3') return 3
   return badRequest('Invalid team')
 }
 
@@ -168,76 +169,128 @@ async function readKnife(db: Db, steamId: string, team: Team) {
   return row?.knife
 }
 
-export function registerEquipment(app: App) {
-  app.post('/api/skins.php', async c => {
-    const { db, steamId } = c.var
-    const form = await fields(c)
-    if (form.action === 'reset_both') return c.json(await resetEquipment(db, steamId, null))
-    const team = teamId(form.team)
-    switch (form.action) {
-      case 'getall':
-        return c.json(await db.rows(selectSkins, [steamId, team]))
-      case 'bootstrap':
-      case 'bootstrap_both':
-        return c.json(await bootstrap(db, steamId, form.action === 'bootstrap' ? team : null))
-      case 'save':
-        await writeSkin(db, steamId, team, form)
-        return c.json({ success: true })
-      case 'agent_get': {
-        const [agents] = await db.rows<Agents>(
-          'SELECT agent_t, agent_ct FROM wp_player_agents WHERE steamid = ?', [steamId],
-        )
-        return c.json(agents ?? { agent_t: null, agent_ct: null })
-      }
-      case 'agent_save': {
-        const target = Number(form.agent_team)
-        if (target !== 2 && target !== 3) badRequest(`Invalid agent team ${form.agent_team ?? 0}`)
-        const column = target === 2 ? 'agent_t' : 'agent_ct'
-        await db.run(
-          `INSERT INTO wp_player_agents (steamid, ${column}) VALUES (?, ?)
-           ON DUPLICATE KEY UPDATE ${column} = VALUES(${column})`, [steamId, form.agent_model ?? '0'],
-        )
-        return c.json({ success: true })
-      }
-      case 'gloves_addon_data':
-        return c.json(await readGloves(db, steamId))
-      case 'gloves_save':
-        await writeGloves(db, steamId, team, form)
-        return c.json({ success: true })
-      case 'reset': {
-        const defindex = integer(form.weapon_defindex)
-        if (defindex <= 0) badRequest('Invalid weapon_defindex')
-        const { affectedRows } = await db.run(
-          'DELETE FROM wp_player_skins WHERE steamid = ? AND weapon_team = ? AND weapon_defindex = ?',
-          [steamId, team, defindex],
-        )
-        return c.json({ success: true, deleted: affectedRows, weapon_defindex: defindex })
-      }
-      case 'reset_team':
-        return c.json(await resetEquipment(db, steamId, team))
-      case 'music_save':
-      case 'pin_save':
-        return c.json(await saveAddon(db, steamId, team, form))
-      default:
-        return badRequest('Invalid action')
-    }
+async function writeKnife(db: Db, steamId: string, team: Team, name: string) {
+  const knife = name.startsWith('weapon_') ? name : `weapon_${name}`
+  const stored = await db.transaction(async tx => {
+    await tx.run(
+      `INSERT INTO wp_player_knife (steamid, weapon_team, knife) VALUES (?, ?, ?)
+       ON DUPLICATE KEY UPDATE knife = VALUES(knife)`, [steamId, team, knife],
+    )
+    return readKnife(tx, steamId, team)
   })
+  return stored || knife
+}
 
-  app.post('/api/knife.php', async c => {
-    const { db, steamId } = c.var
+async function requireUser(c: Context) {
+  const id = await currentUser(c)
+  if (!id) return c.json({ error: 'Not logged in' }, 401)
+  c.set('steamId', id)
+  return null
+}
+
+export function registerEquipment(app: App) {
+  app.get('/api/v1/loadout', async c => {
+    const denied = await requireUser(c)
+    if (denied) return denied
+    const team = c.req.query('team')
+    return c.json(await bootstrap(c.var.db, c.var.steamId, team === undefined ? null : teamId(team)))
+  })
+  app.get('/api/v1/loadout/:team', async c => {
+    const denied = await requireUser(c)
+    if (denied) return denied
+    return c.json(await bootstrap(c.var.db, c.var.steamId, teamId(c.req.param('team'))))
+  })
+  app.get('/api/v1/loadout/:team/weapons', async c => {
+    const denied = await requireUser(c)
+    if (denied) return denied
+    return c.json(await bootstrap(c.var.db, c.var.steamId, teamId(c.req.param('team'))))
+  })
+  app.put('/api/v1/loadout/:team/weapons/:defindex', async c => {
+    const denied = await requireUser(c)
+    if (denied) return denied
+    const team = teamId(c.req.param('team'))
+    const defindex = c.req.param('defindex')
+    if (integer(defindex) <= 0 || !/^\d+$/.test(defindex)) badRequest('Invalid weapon_defindex')
     const form = await fields(c)
-    const team = teamId(form.team)
-    if (form.action === 'get') return c.json({ knife: await readKnife(db, steamId, team) || defaultKnife })
-    if (form.action !== 'set') return c.json({ error: 'Invalid action' })
-    const name = form.knife ?? ''
-    const knife = name.startsWith('weapon_') ? name : `weapon_${name}`
-    const stored = await db.transaction(async tx => {
-      await tx.run(
-        `INSERT INTO wp_player_knife (steamid, weapon_team, knife) VALUES (?, ?, ?)
-         ON DUPLICATE KEY UPDATE knife = VALUES(knife)`, [steamId, team, knife],
-      )
-      return readKnife(tx, steamId, team)
-    })
-    return c.json({ success: true, knife: stored || knife })
+    await writeSkin(c.var.db, c.var.steamId, team, { ...form, weapon_defindex: defindex })
+    return c.json({ success: true })
+  })
+  app.delete('/api/v1/loadout/:team/weapons/:defindex', async c => {
+    const denied = await requireUser(c)
+    if (denied) return denied
+    const team = teamId(c.req.param('team'))
+    const defindex = integer(c.req.param('defindex'))
+    if (defindex <= 0) badRequest('Invalid weapon_defindex')
+    const result = await c.var.db.run(
+      'DELETE FROM wp_player_skins WHERE steamid = ? AND weapon_team = ? AND weapon_defindex = ?',
+      [c.var.steamId, team, defindex],
+    )
+    return c.json({ success: true, deleted: result.affectedRows, weapon_defindex: defindex })
+  })
+  app.get('/api/v1/loadout/:team/agent', async c => {
+    const denied = await requireUser(c)
+    if (denied) return denied
+    const [agents] = await c.var.db.rows<Agents>(
+      'SELECT agent_t, agent_ct FROM wp_player_agents WHERE steamid = ?', [c.var.steamId],
+    )
+    return c.json(agents ?? { agent_t: null, agent_ct: null })
+  })
+  app.put('/api/v1/loadout/:team/agent', async c => {
+    const denied = await requireUser(c)
+    if (denied) return denied
+    const team = teamId(c.req.param('team'))
+    const form = await fields(c)
+    const column = team === 2 ? 'agent_t' : 'agent_ct'
+    await c.var.db.run(
+      `INSERT INTO wp_player_agents (steamid, ${column}) VALUES (?, ?)
+       ON DUPLICATE KEY UPDATE ${column} = VALUES(${column})`, [c.var.steamId, form.agent_model ?? '0'],
+    )
+    return c.json({ success: true })
+  })
+  app.get('/api/v1/loadout/:team/gloves', async c => {
+    const denied = await requireUser(c)
+    if (denied) return denied
+    return c.json(await readGloves(c.var.db, c.var.steamId))
+  })
+  app.put('/api/v1/loadout/:team/gloves', async c => {
+    const denied = await requireUser(c)
+    if (denied) return denied
+    await writeGloves(c.var.db, c.var.steamId, teamId(c.req.param('team')), await fields(c))
+    return c.json({ success: true })
+  })
+  app.put('/api/v1/loadout/:team/music', async c => {
+    const denied = await requireUser(c)
+    if (denied) return denied
+    const form = await fields(c)
+    return c.json(await saveAddon(c.var.db, c.var.steamId, teamId(c.req.param('team')), { ...form, action: 'music_save' }))
+  })
+  app.put('/api/v1/loadout/:team/pin', async c => {
+    const denied = await requireUser(c)
+    if (denied) return denied
+    const form = await fields(c)
+    return c.json(await saveAddon(c.var.db, c.var.steamId, teamId(c.req.param('team')), { ...form, action: 'pin_save' }))
+  })
+  app.get('/api/v1/loadout/:team/knife', async c => {
+    const denied = await requireUser(c)
+    if (denied) return denied
+    const knife = await readKnife(c.var.db, c.var.steamId, teamId(c.req.param('team')))
+    return c.json({ knife: knife || defaultKnife })
+  })
+  app.put('/api/v1/loadout/:team/knife', async c => {
+    const denied = await requireUser(c)
+    if (denied) return denied
+    const form = await fields(c)
+    const knife = await writeKnife(c.var.db, c.var.steamId, teamId(c.req.param('team')), form.knife ?? '')
+    return c.json({ success: true, knife })
+  })
+  app.delete('/api/v1/loadout/:team', async c => {
+    const denied = await requireUser(c)
+    if (denied) return denied
+    return c.json(await resetEquipment(c.var.db, c.var.steamId, teamId(c.req.param('team'))))
+  })
+  app.delete('/api/v1/loadout', async c => {
+    const denied = await requireUser(c)
+    if (denied) return denied
+    return c.json(await resetEquipment(c.var.db, c.var.steamId, null))
   })
 }

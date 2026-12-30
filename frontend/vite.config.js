@@ -6,22 +6,8 @@ import { fileURLToPath } from 'url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
-function qrQueryRoute() {
-  return {
-    name: 'qr-query-route',
-    configureServer(server) {
-      server.middlewares.use((req, _res, next) => {
-        if (req.url?.startsWith('/?qr=')) {
-          req.url = `/api/qr.php${req.url.slice(1)}`
-        }
-        next()
-      })
-    },
-  }
-}
-
 export default defineConfig({
-  plugins: [qrQueryRoute(), react(), {
+  plugins: [react(), {
     name: 'localized-catalogs',
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
@@ -45,14 +31,6 @@ export default defineConfig({
       allow: [path.resolve(__dirname, '..')],
     },
     proxy: {
-      '/images_qr': {
-        target: 'http://127.0.0.1:8080',
-        changeOrigin: true,
-      },
-      '/qr-login': {
-        target: 'http://127.0.0.1:8080',
-        changeOrigin: true,
-      },
       '/api': 'http://127.0.0.1:8080',
       // LielXD 3D models/textures/HDRI - same-origin proxy (CORS-safe, streamed)
       '/lielxd': {

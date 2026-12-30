@@ -53,13 +53,13 @@ export default function LoadoutsPanel({ team, onApplied }) {
   const [thumbKey, setThumbKey] = useState(null)
 
   const refreshMine = useCallback(async () => {
-    const data = await postApi('loadouts.php', { action: 'list' }, { ttlMs: 5000 })
+    const data = await postApi('presets', { action: 'list' }, { ttlMs: 5000 })
     setLoadouts(data.loadouts || [])
   }, [])
 
   const refreshPublic = useCallback(async () => {
     const data = await postApi(
-      'loadouts.php',
+      'presets',
       { action: 'list_public', limit: '40' },
       { ttlMs: 8000 },
     )
@@ -147,7 +147,7 @@ export default function LoadoutsPanel({ team, onApplied }) {
       ;(async () => {
         try {
           const data = await postApi(
-            'loadouts.php',
+            'presets',
             {
               action: 'candidates',
               scope,
@@ -203,7 +203,7 @@ export default function LoadoutsPanel({ team, onApplied }) {
       const thumbUrl = selectedThumb
         ? resolveThumb(skinsCatalog, selectedThumb.weapon_defindex, selectedThumb.weapon_paint_id)?.image
         : null
-      await postApi('loadouts.php', {
+      await postApi('presets', {
         action: 'save',
         name: name.trim(),
         scope,
@@ -213,7 +213,7 @@ export default function LoadoutsPanel({ team, onApplied }) {
         thumb_defindex: selectedThumb?.weapon_defindex ?? '',
         thumb_paint_id: selectedThumb?.weapon_paint_id ?? '',
       })
-      invalidateApiCache('loadouts.php')
+      invalidateApiCache('presets')
       setSaveOpen(false)
       await refreshMine()
     } catch (err) {
@@ -235,8 +235,8 @@ export default function LoadoutsPanel({ team, onApplied }) {
     setBusy(true)
     setError(null)
     try {
-      await postApi('loadouts.php', { action: 'apply', id: String(id) })
-      invalidateApiCache('skins.php')
+      await postApi('presets', { action: 'apply', id: String(id) })
+      invalidateApiCache('loadout')
       setOpen(false)
       await refreshMine()
       onApplied?.()
@@ -259,8 +259,8 @@ export default function LoadoutsPanel({ team, onApplied }) {
     setBusy(true)
     setError(null)
     try {
-      await postApi('loadouts.php', { action: 'delete', id: String(id) })
-      invalidateApiCache('loadouts.php')
+      await postApi('presets', { action: 'delete', id: String(id) })
+      invalidateApiCache('presets')
       await refreshMine()
     } catch (err) {
       setError(err.message)
@@ -274,12 +274,12 @@ export default function LoadoutsPanel({ team, onApplied }) {
     setBusy(true)
     setError(null)
     try {
-      await postApi('loadouts.php', {
+      await postApi('presets', {
         action: 'set_public',
         id: String(item.id),
         is_public: String(next),
       })
-      invalidateApiCache('loadouts.php')
+      invalidateApiCache('presets')
       setLoadouts((prev) =>
         prev.map((row) =>
           Number(row.id) === Number(item.id) ? { ...row, is_public: next } : row,
@@ -303,8 +303,8 @@ export default function LoadoutsPanel({ team, onApplied }) {
     setBusy(true)
     setError(null)
     try {
-      const data = await postApi('loadouts.php', { action: 'copy', id: String(id) })
-      invalidateApiCache('loadouts.php')
+      const data = await postApi('presets', { action: 'copy', id: String(id) })
+      invalidateApiCache('presets')
       await refreshMine()
       setTab('mine')
       showToast(t.loadoutCopyDone.replace('{name}', data.name || ''))

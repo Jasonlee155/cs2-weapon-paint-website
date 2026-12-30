@@ -9,7 +9,9 @@ import { registerEquipment } from './equipment.js'
 import { registerPresets } from './presets.js'
 
 const app: App = new Hono()
-const protectedPaths = ['/api/skins.php', '/api/knife.php', '/api/loadouts.php']
+function isProtectedPath(path: string) {
+  return path === '/api/v1/profile' || path.startsWith('/api/v1/loadout') || path.startsWith('/api/v1/presets')
+}
 
 app.onError((error, c) => {
   if (error instanceof HTTPException) return c.json({ error: error.message }, error.status)
@@ -21,8 +23,7 @@ app.onError((error, c) => {
 app.use('*', async (c, next) => {
   const { path } = c.req
   const { config, database, assets } = c.env
-  const isQr = path === '/' && c.req.query('qr') !== undefined
-  if (!isQr && path !== '/qr-login' && !path.startsWith('/images_qr/') && !path.startsWith('/api/') && path !== '/api') {
+  if (!path.startsWith('/api/') && path !== '/api') {
     if (path.startsWith('/img/') && config.ASSET_BASE_URL) return c.redirect(config.ASSET_BASE_URL + path)
     const res = await assets(c.req.raw)
     if (res.ok && !res.headers.has('set-cookie')) {
@@ -37,9 +38,9 @@ app.use('*', async (c, next) => {
 
   c.header('Cache-Control', 'private, no-store')
   const origin = c.req.header('Origin')
-  if (c.req.method === 'POST' && origin && origin !== config.DOMAIN_NAME) return c.json({ error: 'Invalid origin' }, 403)
+  if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(c.req.method) && origin && origin !== config.DOMAIN_NAME) return c.json({ error: 'Invalid origin' }, 403)
   c.set('config', config)
-  if (protectedPaths.includes(path)) {
+  if (isProtectedPath(path)) {
     const id = await currentUser(c)
     if (!id) return c.json({ error: 'Not logged in' }, 401)
     if (!await c.env.allowed(id)) return c.json({ error: 'Rate limit exceeded' }, 429)
@@ -66,7 +67,7 @@ app.get('/api/ready', async c => {
   await c.var.db.rows('SELECT weapon_defindex FROM wp_player_skins LIMIT 0')
   return c.json({ status: 'OK' })
 })
-app.get('/api/site-config.php', c => c.json({
+app.get('/api/v1/config', c => c.json({
   beta_3d: c.var.config.BETA_3D,
   cache_version: c.var.config.RELEASE,
 }))

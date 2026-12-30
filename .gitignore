@@ -2,7 +2,6 @@
 /.wrangler/
 .dev.vars*
 .env.local
-backend/config.php
 backend/storage/
 
 # --- FRONTEND (React + Vite) ---

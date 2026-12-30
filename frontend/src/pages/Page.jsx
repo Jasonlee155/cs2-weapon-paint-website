@@ -22,8 +22,9 @@ export default function Page({ user, team, setTeam, category, setCategory }) {
     return () => document.body.classList.remove('skinspage')
   }, [])
 
-  const handleLogout = () => {
-    window.location.href = apiUrl('steamauth/logout.php')
+  const handleLogout = async () => {
+    await fetch(apiUrl('v1/auth/logout'), { method: 'POST', credentials: 'include' })
+    window.location.assign('/')
   }
 
   const brand = (

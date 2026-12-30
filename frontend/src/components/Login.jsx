@@ -27,7 +27,7 @@ export default function Login() {
   }, [showSafety])
 
   const handleSteamLogin = () => {
-    window.location.href = apiUrl('login-steam.php')
+    window.location.href = apiUrl('v1/auth/steam')
   }
 
   return (

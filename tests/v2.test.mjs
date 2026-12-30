@@ -38,15 +38,17 @@ test('Game login, cross-team equipment, sharing and restoration on MySQL', { tim
   const headers = { Authorization: `Bearer ${env.GAME_SERVER_API_KEY}` }
   const player = '76561198000000001'
   assert.equal((await get('/api/ready')).status, 200)
-  assert.equal((await get('/?qr=' + player)).status, 401)
-  assert.equal((await get('/?qr=invalid', { headers })).status, 400)
-  assert.equal((await get('/api/skins.php', { method: 'POST' })).status, 401)
-  const login = await get('/api/login-steam.php')
+  assert.equal((await get('/api/v1/auth/qr/issue', { method: 'POST' })).status, 401)
+  assert.equal((await get('/api/v1/auth/qr/issue', { method: 'POST', headers, body: JSON.stringify({ steam_id: 'invalid' }) })).status, 400)
+  const login = await get('/api/v1/auth/steam')
   assert.equal(login.status, 302)
-  assert.match(login.headers.get('location'), /steamcommunity\.com\/openid|steamauth\/steamlogin/)
+  assert.match(login.headers.get('location'), /steamcommunity\.com\/openid/)
 
   async function issue(id) {
-    const response = await get('/?qr=' + id, { headers })
+    const response = await get('/api/v1/auth/qr/issue', {
+      method: 'POST', headers: { ...headers, 'content-type': 'application/json' },
+      body: JSON.stringify({ steam_id: id }),
+    })
     assert.equal(response.status, 200)
     const path = new URL((await response.json()).qr_url).pathname
     const png = await get(path)
@@ -68,10 +70,37 @@ test('Game login, cross-team equipment, sharing and restoration on MySQL', { tim
     assert.deepEqual(results.map(r => r.status).sort(), [302, 401])
     assert.equal((await get(image)).status, 404)
     const cookie = results.find(r => r.status === 302).headers.get('set-cookie').split(';')[0]
-    const profile = await get('/api/getUserProfile.php', { headers: { cookie } })
+    const profile = await get('/api/v1/profile', { headers: { cookie } })
     assert.equal((await profile.json()).steamid, id)
     return async (endpoint, action, params = {}, status = 200) => {
-      const response = await get(`/api/${endpoint}.php`, { method: 'POST', headers: { cookie }, body: new URLSearchParams({ action, ...params }) })
+      const team = String(params.team || 'T').toLowerCase()
+      const body = { ...params }
+      delete body.team
+      let method = 'GET'
+      let path
+      if (endpoint === 'skins' && action === 'bootstrap') path = `/api/v1/loadout?team=${team}`
+      else if (endpoint === 'skins' && action === 'bootstrap_both') path = '/api/v1/loadout'
+      else if (endpoint === 'skins' && action === 'save') { method = 'PUT'; path = `/api/v1/loadout/${team}/weapons/${body.weapon_defindex}`; delete body.weapon_defindex }
+      else if (endpoint === 'skins' && action === 'reset') { method = 'DELETE'; path = `/api/v1/loadout/${team}/weapons/${body.weapon_defindex}`; delete body.weapon_defindex }
+      else if (endpoint === 'skins' && action === 'reset_team') { method = 'DELETE'; path = `/api/v1/loadout/${team}` }
+      else if (endpoint === 'skins' && action === 'reset_both') { method = 'DELETE'; path = '/api/v1/loadout' }
+      else if (endpoint === 'skins' && action === 'agent_save') { method = 'PUT'; path = `/api/v1/loadout/${String(Number(body.agent_team) === 3 ? 'ct' : 't')}/agent`; delete body.agent_team }
+      else if (endpoint === 'skins' && action === 'gloves_save') { method = 'PUT'; path = `/api/v1/loadout/${team}/gloves`; delete body.weapon_defindex }
+      else if (endpoint === 'skins' && action === 'music_save') { method = 'PUT'; path = `/api/v1/loadout/${team}/music` }
+      else if (endpoint === 'skins' && action === 'pin_save') { method = 'PUT'; path = `/api/v1/loadout/${team}/pin` }
+      else if (endpoint === 'knife' && action === 'set') { method = 'PUT'; path = `/api/v1/loadout/${team}/knife` }
+      else if (endpoint === 'loadouts' && action === 'list') path = '/api/v1/presets'
+      else if (endpoint === 'loadouts' && action === 'list_public') path = '/api/v1/presets/public?limit=40'
+      else if (endpoint === 'loadouts' && action === 'save') { method = 'POST'; path = '/api/v1/presets' }
+      else if (endpoint === 'loadouts' && action === 'get') path = `/api/v1/presets/${body.id}`
+      else if (endpoint === 'loadouts' && action === 'set_public') { method = 'POST'; path = `/api/v1/presets/${body.id}/public`; delete body.id }
+      else if (endpoint === 'loadouts' && action === 'copy') { method = 'POST'; path = `/api/v1/presets/${body.id}/copy`; delete body.id }
+      else if (endpoint === 'loadouts' && action === 'apply') { method = 'POST'; path = `/api/v1/presets/${body.id}/apply`; delete body.id }
+      else if (endpoint === 'loadouts' && action === 'delete') { method = 'DELETE'; path = `/api/v1/presets/${body.id}`; delete body.id }
+      else throw Error(`Unmapped test action ${endpoint}:${action}`)
+      const init = { method, headers: { cookie } }
+      if (method === 'POST' || method === 'PUT') { init.headers['content-type'] = 'application/json'; init.body = JSON.stringify(body) }
+      const response = await get(path, init)
       const result = await response.json()
       assert.equal(response.status, status, `${action}: ${JSON.stringify(result)}`)
       return result

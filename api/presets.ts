@@ -1,5 +1,6 @@
 import { HTTPException } from 'hono/http-exception'
-import { type App, type Db, type Fields, badRequest, fields } from './core.js'
+import { currentUser } from './session.js'
+import { type App, type Context, type Db, type Fields, badRequest, fields } from './core.js'
 
 const maxLoadouts = 20
 const maxNameBytes = 48
@@ -191,16 +192,16 @@ async function store(db: Db, steamId: string, meta: Metadata, payload: Saved['pa
   return result.insertId
 }
 
-async function save(db: Db, steamId: string, body: Fields, isPublic: number, copy?: Saved) {
-  const name = normalize(body.name) ?? (copy ? normalize(`${copy.name} copy`) ?? 'Loadout' : badRequest('Invalid name'))
-  const scope = copy?.scope ?? body.scope ?? 'team'
+async function save(db: Db, steamId: string, body: Fields, isPublic: number, copy?: Saved, target?: Saved) {
+  const name = normalize(body.name) ?? (copy ? normalize(`${copy.name} copy`) ?? 'Loadout' : target?.name ?? badRequest('Invalid name'))
+  const scope = copy?.scope ?? body.scope ?? target?.scope ?? 'team'
   if (scope !== 'team' && scope !== 'both') return badRequest('Invalid scope')
-  const team = scope === 'both' ? null : copy ? copy.weapon_team : teamCode(body.team)
+  const team = scope === 'both' ? null : copy ? copy.weapon_team : body.team ? teamCode(body.team) : target?.weapon_team ?? teamCode(body.team)
   // Let MySQL compare names using the same collation as the unique index.
   const owned = await db.rows<{ id: number; matches_name: number }>(
     'SELECT id, name = ? AS matches_name FROM wp_saved_loadouts WHERE steamid = ? FOR UPDATE', [name, steamId])
-  const existing = owned.find(row => Number(row.matches_name) === 1)
-  if ((copy || !existing) && owned.length >= maxLoadouts) return null
+  const existing = target ?? owned.find(row => Number(row.matches_name) === 1)
+  if ((copy || (!target && !existing)) && owned.length >= maxLoadouts) return null
   if (copy) {
     let candidate = name
     if (existing) {
@@ -230,11 +231,33 @@ async function save(db: Db, steamId: string, body: Fields, isPublic: number, cop
   return { success: true, id, ...meta }
 }
 
+async function requireUser(c: Context) {
+  const id = await currentUser(c)
+  if (!id) return c.json({ error: 'Not logged in' }, 401)
+  c.set('steamId', id)
+  return null
+}
+
 export function registerPresets(app: App) {
-  app.on(['GET', 'POST'], '/api/loadouts.php', async c => {
+  const handler = async (c: Context) => {
+    const denied = await requireUser(c)
+    if (denied) return denied
     const { db, steamId } = c.var
-    const body: Fields = c.req.method === 'POST' ? await fields(c) : {}
-    const action = body.action ?? c.req.query('action')
+    const queryFields = Object.fromEntries(new URL(c.req.url).searchParams)
+    const requestBody: Fields = c.req.method === 'POST' || c.req.method === 'PUT' ? await fields(c) : {}
+    const path = c.req.path
+    const pathId = c.req.param('id')
+    let action = requestBody.action ?? c.req.query('action')
+    if (path === '/api/v1/presets' && c.req.method === 'GET') action = 'list'
+    else if (path === '/api/v1/presets/public') action = 'list_public'
+    else if (path === '/api/v1/presets/candidates') action = 'candidates'
+    else if (path === '/api/v1/presets' && c.req.method === 'POST') action ||= 'save'
+    else if (path.endsWith('/apply')) action = 'apply'
+    else if (path.endsWith('/public')) action = 'set_public'
+    else if (path.endsWith('/copy')) action = 'copy'
+    else if (c.req.method === 'PUT') action = 'update'
+    else if (c.req.method === 'DELETE') action = 'delete'
+    const body: Fields = { ...queryFields, ...requestBody, ...(pathId ? { id: pathId } : {}) }
     const id = integer(body.id ?? (action === 'get' ? c.req.query('id') : undefined))
     const isPublic = body.is_public === '1' || body.is_public === 'true' || body.is_public === 'on' ? 1 : 0
     switch (action) {
@@ -263,6 +286,15 @@ export function registerPresets(app: App) {
            WHERE steamid = ? AND weapon_team ${both ? 'IN (2, 3)' : '= ?'} ORDER BY weapon_team`,
           both ? [steamId] : [steamId, teamCode(body.team)])
         return c.json({ skins })
+      }
+      case 'update': {
+        const [source] = await db.rows<Saved>(`SELECT ${summary}, l.steamid, l.payload FROM wp_saved_loadouts l
+          WHERE l.id = ? AND l.steamid = ?`, [id, steamId])
+        if (!source) return notFound()
+        const publicBody = body.is_public == null ? { ...body, is_public: String(source.is_public) } : body
+        const updatePublic = publicBody.is_public === '1' || publicBody.is_public === 'true' || publicBody.is_public === 'on' ? 1 : 0
+        const result = await db.transaction(tx => save(tx, steamId, publicBody, updatePublic, undefined, source))
+        return result ? c.json(result) : c.json({ error: 'Loadout limit reached', max: maxLoadouts }, 400)
       }
       case 'save':
       case 'copy':
@@ -318,5 +350,14 @@ export function registerPresets(app: App) {
       }
       default: return badRequest('Invalid action')
     }
-  })
+  }
+  app.get('/api/v1/presets', handler)
+  app.get('/api/v1/presets/public', handler)
+  app.get('/api/v1/presets/candidates', handler)
+  app.post('/api/v1/presets', handler)
+  app.put('/api/v1/presets/:id', handler)
+  app.delete('/api/v1/presets/:id', handler)
+  app.post('/api/v1/presets/:id/apply', handler)
+  app.post('/api/v1/presets/:id/public', handler)
+  app.post('/api/v1/presets/:id/copy', handler)
 }

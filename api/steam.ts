@@ -43,7 +43,7 @@ type CachedProfile = {
 }
 
 function callbackUrl(c: Context, state: string) {
-  return `${c.var.config.DOMAIN_NAME}/api/steamauth/steamlogin.php?state=${state}`
+  return `${c.var.config.DOMAIN_NAME}/api/v1/auth/steam/callback?state=${state}`
 }
 
 function steamId(value: string | undefined): string | null {
@@ -252,16 +252,12 @@ async function profile(c: Context) {
 }
 
 export function registerSteam(app: App) {
-  app.get('/api/login-steam.php', beginLogin)
-  app.get('/api/steamauth/login.php', beginLogin)
-  app.get('/api/steamauth/steamlogin.php', steamCallback)
-  app.get('/api/steamauth/logout.php', c => {
+  app.get('/api/v1/profile', profile)
+  const logout = (c: Context) => {
     signOut(c)
-    return c.redirect(`${c.var.config.DOMAIN_NAME}/`)
-  })
-  app.get('/api/logout.php', c => {
-    signOut(c)
-    return c.redirect(`${c.var.config.DOMAIN_NAME}/`)
-  })
-  app.get('/api/getUserProfile.php', profile)
+    return c.json({ success: true })
+  }
+  app.post('/api/v1/auth/logout', logout)
+  app.get('/api/v1/auth/steam', beginLogin)
+  app.get('/api/v1/auth/steam/callback', steamCallback)
 }

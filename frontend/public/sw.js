@@ -39,11 +39,7 @@ function shouldBypass(url) {
   if (path.endsWith('.json')) return true
   if (path.startsWith('/api')) return true
   if (path.startsWith('/lielxd')) return true
-  if (path.startsWith('/images_qr/')) return true
-  if (path === '/qr-login' || path.startsWith('/qr-login/')) return true
-  if (url.searchParams.has('qr')) return true
-  if (path.includes('steamauth')) return true
-  if (path.endsWith('.php')) return true
+  if (url.searchParams.has('token')) return true
   return false
 }
 

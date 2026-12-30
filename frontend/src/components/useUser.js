@@ -11,7 +11,7 @@ export function useUser() {
     const ctrl = new AbortController()
     const timer = setTimeout(() => ctrl.abort(), PROFILE_TIMEOUT_MS)
 
-    fetch(apiUrl('getUserProfile.php'), {
+    fetch(apiUrl('v1/profile'), {
       credentials: 'include',
       signal: ctrl.signal,
     })

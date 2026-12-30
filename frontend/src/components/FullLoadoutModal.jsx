@@ -122,7 +122,7 @@ export default function FullLoadoutModal({ open, onClose, onChanged }) {
     try {
       const [weaponsBase, boot] = await Promise.all([
         fetchCatalog('/weapons.json'),
-        postApi('skins.php', { action: 'bootstrap_both', team: 'T' }, { ttlMs: 3000 }),
+        postApi('loadout', { action: 'bootstrap_both', team: 'T' }, { ttlMs: 3000 }),
       ])
       setData({ weaponsBase, boot })
     } catch (err) {
@@ -193,8 +193,8 @@ export default function FullLoadoutModal({ open, onClose, onChanged }) {
     if (!ok) return
     setBusy(true)
     try {
-      await postApi('skins.php', { action: 'reset_team', team: teamKey })
-      invalidateApiCache('skins.php')
+      await postApi('loadout', { action: 'reset_team', team: teamKey })
+      invalidateApiCache('loadout')
       await load()
       onChanged?.()
     } catch (err) {
@@ -216,8 +216,8 @@ export default function FullLoadoutModal({ open, onClose, onChanged }) {
     if (!ok) return
     setBusy(true)
     try {
-      await postApi('skins.php', { action: 'reset_both', team: 'T' })
-      invalidateApiCache('skins.php')
+      await postApi('loadout', { action: 'reset_both', team: 'T' })
+      invalidateApiCache('loadout')
       await load()
       onChanged?.()
     } catch (err) {
@@ -239,12 +239,12 @@ export default function FullLoadoutModal({ open, onClose, onChanged }) {
     if (!ok) return
     setBusy(true)
     try {
-      await postApi('skins.php', {
+      await postApi('loadout', {
         action: 'reset',
         team: teamKey,
         weapon_defindex: String(defindex),
       })
-      invalidateApiCache('skins.php')
+      invalidateApiCache('loadout')
       await load()
       onChanged?.()
     } catch (err) {

@@ -9,7 +9,7 @@ export function loadSiteConfig() {
   if (cached) return Promise.resolve(cached)
   if (inflight) return inflight
 
-  inflight = fetch(apiUrl('site-config.php'), { credentials: 'include' })
+  inflight = fetch(apiUrl('v1/config'), { credentials: 'include' })
     .then((res) => res.json())
     .then((data) => {
       const cache_version =
