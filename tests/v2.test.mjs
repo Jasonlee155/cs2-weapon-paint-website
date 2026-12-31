@@ -85,7 +85,7 @@ test('Game login, cross-team equipment, sharing and restoration on MySQL', { tim
       else if (endpoint === 'skins' && action === 'reset_team') { method = 'DELETE'; path = `/api/v1/loadout/${team}` }
       else if (endpoint === 'skins' && action === 'reset_both') { method = 'DELETE'; path = '/api/v1/loadout' }
       else if (endpoint === 'skins' && action === 'agent_save') { method = 'PUT'; path = `/api/v1/loadout/${String(Number(body.agent_team) === 3 ? 'ct' : 't')}/agent`; delete body.agent_team }
-      else if (endpoint === 'skins' && action === 'gloves_save') { method = 'PUT'; path = `/api/v1/loadout/${team}/gloves`; delete body.weapon_defindex }
+      else if (endpoint === 'skins' && action === 'gloves_save') { method = 'PUT'; path = `/api/v1/loadout/${team}/gloves` }
       else if (endpoint === 'skins' && action === 'music_save') { method = 'PUT'; path = `/api/v1/loadout/${team}/music` }
       else if (endpoint === 'skins' && action === 'pin_save') { method = 'PUT'; path = `/api/v1/loadout/${team}/pin` }
       else if (endpoint === 'knife' && action === 'set') { method = 'PUT'; path = `/api/v1/loadout/${team}/knife` }
@@ -120,7 +120,12 @@ test('Game login, cross-team equipment, sharing and restoration on MySQL', { tim
   await skins('pin_save', { pin_id: 23 })
   await skins('agent_save', { agent_team: 2, agent_model: 'phoenix' })
   await skins('gloves_save', { team: 'CT', weapon_defindex: 5030, paint: 10018 })
+  for (const weapon_defindex of [undefined, '', -1, '5030abc', 1.5, 2147483648]) {
+    const result = await post('skins', 'gloves_save', { team: 'CT', weapon_defindex, paint: 0 }, 400)
+    assert.equal(result.error, 'Invalid weapon_defindex')
+  }
   const saved = await skins('bootstrap_both')
+  assert.deepEqual(saved.gloves.gloves_models, [{ weapon_team: 3, weapon_defindex: 5030 }])
   const weapon = saved.t.skins[0]
   assert.equal(weapon.weapon_nametag, '测试')
   assert.equal(weapon.weapon_sticker_4, '31;0;0.5;0;0;1;90')
@@ -149,4 +154,7 @@ test('Game login, cross-team equipment, sharing and restoration on MySQL', { tim
   await post('loadouts', 'apply', { id })
   assert.deepEqual(await skins('bootstrap_both'), saved)
   assert.equal((await post('loadouts', 'delete', { id })).deleted, 1)
+  await skins('gloves_save', { team: 'CT', weapon_defindex: '0', paint: 0 })
+  assert.deepEqual((await skins('bootstrap', { team: 'CT' })).gloves.gloves_models,
+    [{ weapon_team: 3, weapon_defindex: 0 }])
 })

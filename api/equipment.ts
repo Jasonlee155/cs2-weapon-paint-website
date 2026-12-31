@@ -113,7 +113,11 @@ async function writeSkin(db: Db, steamId: string, team: Team, form: Fields) {
 }
 
 async function writeGloves(db: Db, steamId: string, team: Team, form: Fields) {
-  const defindex = form.weapon_defindex ?? ''
+  // Zero selects the default gloves. Both tables store a signed MySQL INT.
+  const defindex = Number(form.weapon_defindex)
+  if (!/^\d+$/.test(form.weapon_defindex) || defindex > 2_147_483_647) {
+    badRequest('Invalid weapon_defindex')
+  }
   await db.transaction(async tx => {
     await tx.run(savePaint, [steamId, team, defindex, form.paint ?? 0, form.wear ?? 0, form.seed ?? 0])
     await tx.run(
